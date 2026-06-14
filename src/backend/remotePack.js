@@ -57,12 +57,27 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function downloadTo(url, dest) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  await fsp.mkdir(path.dirname(dest), { recursive: true });
-  await fsp.writeFile(dest, buf);
+function delay(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// Télécharge avec réessais (gère les coupures réseau transitoires).
+async function downloadTo(url, dest, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.writeFile(dest, buf);
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (i < attempts - 1) await delay(400 * (i + 1));
+    }
+  }
+  throw lastErr;
 }
 
 async function readMarker(gameDir) {
@@ -138,16 +153,31 @@ async function sync(gameDir, remoteCfg, emit) {
   const total = toDownload.length;
   if (total) emit({ type: "status", payload: `Téléchargement du modpack (${total} fichiers)…` });
 
+  const failed = [];
   await runPool(toDownload, CONCURRENCY, async (f) => {
     const dest = path.join(gameDir, f.path);
-    await downloadTo(joinUrl(base, f.path), dest);
-    if (f.sha1) {
-      const got = await sha1Stream(dest);
-      if (got !== f.sha1) throw new Error(`Intégrité échouée pour ${f.path}`);
+    try {
+      await downloadTo(joinUrl(base, f.path), dest);
+      if (f.sha1) {
+        const got = await sha1Stream(dest);
+        if (got !== f.sha1) throw new Error("intégrité");
+      }
+    } catch {
+      failed.push(f.path);
+      return;
     }
     done += 1;
     emit({ type: "progress", payload: { type: "modpack", task: done, total } });
   });
+
+  // Échec persistant après réessais : le pack hébergé est incomplet/injoignable.
+  if (failed.length) {
+    const sample = failed.slice(0, 4).join(", ");
+    throw new Error(
+      `Pack incomplet sur le serveur : ${failed.length} fichier(s) introuvable(s) ` +
+        `(ex : ${sample}). Ré-uploade le dossier pack/ COMPLET sur le serveur, puis réessaie.`
+    );
+  }
 
   // Suppression dans les dossiers miroir des fichiers absents du manifeste.
   let removed = 0;
