@@ -1,0 +1,33 @@
+# Dépendances & build
+node_modules/
+dist/
+*.log
+
+# Config locale de l'éditeur / Claude Code
+.claude/
+
+# ---------------------------------------------------------------------------
+# Contenu du modpack : volumineux (~690 Mo), mods copyrightés et données perso
+# (saves, logs, usercache…). Il vit sur la machine de l'admin + le serveur
+# d'hébergement, PAS dans le repo source. On ne garde que la structure et les
+# règles de synchro (manifest.json).
+# ---------------------------------------------------------------------------
+/pack/*
+!/pack/manifest.json
+!/pack/mods/
+/pack/mods/*
+!/pack/mods/.gitkeep
+!/pack/forge/
+/pack/forge/*
+!/pack/forge/.gitkeep
+
+# Manifeste distant généré (regénéré par `npm run build-manifest`)
+pack/manifest.remote.json
+
+# Dossier de déploiement : index.js/package.json/LISEZMOI sont versionnés,
+# mais PAS la copie du pack qu'on y dépose pour l'upload SFTP.
+deploy-nodejs/pack/
+
+# Copies de pack éventuelles ailleurs (sécurité)
+**/mods/*.jar
+**/*.dylib

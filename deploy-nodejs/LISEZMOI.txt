@@ -1,0 +1,25 @@
+==================================================================
+  DOSSIER À ENVOYER SUR TON INSTANCE NODE.JS (RE:CRAFT pack)
+==================================================================
+
+Contenu :
+  - index.js      -> le serveur (écoute sur 0.0.0.0:7777)
+  - package.json  -> démarrage : npm start
+  - pack/         -> À AJOUTER : copie ici ton dossier pack/ du launcher
+                     (mods, config, forge, manifest.remote.json, ...)
+                     NB: ce dossier pack/ n'est PAS versionné dans Git.
+
+ÉTAPES
+1) Avoir lancé "npm run build-manifest" dans le launcher (pour un
+   manifest.remote.json à jour), puis copier pack/ ici.
+2) SFTP : Hôte 203.0.113.10  Port 2226  (identifiants du panel), FileZilla/WinSCP.
+3) Glisse-dépose index.js + package.json + pack/ à la racine (/home/container).
+   (Astuce : zippe pack/ -> upload -> "Décompresser" depuis le panel = bien plus rapide.)
+4) Panel : fichier de démarrage index.js, commande "npm start", puis Démarre.
+5) Vérifie : http://203.0.113.10:7777/manifest.remote.json -> doit afficher du JSON.
+
+MISE À JOUR DU MODPACK
+1) Modifie pack/ dans le launcher  2) incrémente packVersion dans pack/manifest.json
+3) npm run build-manifest          4) ré-envoie pack/ en SFTP (en écrasant)
+Les joueurs reçoivent la MAJ au prochain lancement. Aucune réinstallation.
+==================================================================

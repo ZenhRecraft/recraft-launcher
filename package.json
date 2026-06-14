@@ -1,0 +1,45 @@
+{
+  "name": "recraft-launcher",
+  "version": "1.0.0",
+  "description": "Launcher Minecraft customisable pour le serveur Recraft (Forge 1.20.1)",
+  "main": "main.js",
+  "author": "Recraft",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build-manifest": "node scripts/build-manifest.js",
+    "serve": "node scripts/serve-pack.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.2",
+    "msmc": "^4.1.0"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "fr.recraft.launcher",
+    "productName": "Recraft Launcher",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "config/**/*",
+      "theme/**/*",
+      "!theme/assets/logo-full.jpg",
+      "node_modules/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "theme/assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

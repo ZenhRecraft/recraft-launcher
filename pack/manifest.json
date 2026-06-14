@@ -1,0 +1,18 @@
+{
+  "_comment": "Source de vérité du modpack. Modifiez le contenu de pack/ puis INCREMENTEZ packVersion pour pousser une mise à jour aux joueurs.",
+  "packVersion": "1.0.0",
+  "mirror": ["mods"],
+  "copyOnUpdate": [
+    "config",
+    "defaultconfigs",
+    "kubejs",
+    "scripts",
+    "resourcepacks",
+    "shaderpacks",
+    "patchouli_books",
+    "quests_structures",
+    "fancymenu_data",
+    "skyblockbuilder",
+    "forge"
+  ]
+}

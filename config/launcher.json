@@ -1,0 +1,65 @@
+{
+  "appName": "RE:CRAFT Launcher",
+  "serverName": "RE:CRAFT",
+  "version": "1.0.0",
+
+  "minecraft": {
+    "version": "1.20.1",
+    "loader": "forge",
+    "forgeVersion": "47.4.20",
+    "forgeInstaller": "forge/forge-1.20.1-47.4.20-installer.jar"
+  },
+
+  "theme": {
+    "colors": {
+      "--accent": "#b026ff",
+      "--accent-2": "#d24dff",
+      "--accent-deep": "#7d1fb8",
+      "--bg": "#100a18",
+      "--text": "#ece7f3",
+      "--text-dim": "#a99fc0"
+    },
+    "background": "assets/background.svg",
+    "backgroundSize": "cover",
+    "logo": "assets/logo.png"
+  },
+
+  "content": {
+    "slogan": "Bienvenue sur RE:CRAFT Project Infinity",
+    "news": [
+      {
+        "title": "Nouvelle saison disponible !",
+        "date": "14 juin 2026",
+        "body": "Le modpack a été mis à jour. Cliquez sur JOUER : les mods se synchronisent automatiquement."
+      },
+      {
+        "title": "Comment jouer",
+        "date": "",
+        "body": "Connectez-vous avec votre compte Microsoft, réglez la RAM dans Paramètres, puis lancez le jeu."
+      }
+    ],
+    "links": [
+      { "label": "🌐 Site web", "url": "https://recraft.fr" },
+      { "label": "💬 Discord", "url": "https://discord.gg/gSmpyTqYjf" },
+      { "label": "🛒 Boutique", "url": "https://recraft.fr/shop" }
+    ]
+  },
+
+  "server": {
+    "address": "play.recraft.fr"
+  },
+
+  "counter": {
+    "_comment": "Compteur de joueurs en ligne. enabled=true + url = une API JSON renvoyant le nombre de joueurs. jsonPath = chemin du champ dans le JSON (ex: 'online' ou 'data.players.online'). N'effectue PAS de ping du serveur Minecraft.",
+    "enabled": false,
+    "url": "",
+    "jsonPath": "online",
+    "refreshSeconds": 60
+  },
+
+  "remote": {
+    "_comment": "Mise à jour distante du modpack. L'adresse du serveur est définie de façon obfusquée dans src/backend/endpoint.js (pour ne pas exposer l'IP en clair dans l'.exe). Laissez url vide pour utiliser cette adresse ; renseignez url ici seulement pour la surcharger (dev/test).",
+    "enabled": true,
+    "url": ""
+  }
+}

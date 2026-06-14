@@ -1,0 +1,37 @@
+/* =========================================================================
+   theme.css — VOTRE thème éditable.
+   Ce fichier est chargé EN DERNIER : tout ce que vous écrivez ici a le
+   dernier mot sur le style du launcher. Bouton "Recharger le thème" dans
+   Paramètres pour voir les changements sans relancer.
+
+   Astuces :
+   - Les couleurs principales se règlent aussi dans config/launcher.json
+     (section "theme.colors"). Vous pouvez les surcharger ici.
+   - Les images (fond, logo) sont dans theme/assets/ et référencées dans
+     config/launcher.json.
+   ========================================================================= */
+
+/* Exemple : surcharger des couleurs
+:root {
+  --accent: #5ad1ff;
+  --accent-2: #2b8cff;
+}
+*/
+
+/* Exemple : changer la police globale
+:root { --font: "Minecraftia", "Segoe UI", sans-serif; }
+*/
+
+/* Exemple : style du bouton JOUER
+.btn-play {
+  border-radius: 4px;
+  letter-spacing: 3px;
+}
+*/
+
+/* Exemple : ajouter une bordure lumineuse aux cartes news
+.news-card {
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 18px rgba(232, 162, 61, .15);
+}
+*/

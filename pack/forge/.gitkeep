@@ -1,0 +1,4 @@
+# Placez ici l'installateur Forge 1.20.1 pour Project Infinity :
+#   forge-1.20.1-47.4.20-installer.jar
+# Téléchargement : https://files.minecraftforge.net/  -> Minecraft 1.20.1 -> version 47.4.20
+# Le nom du fichier doit correspondre à config/launcher.json -> minecraft.forgeInstaller
