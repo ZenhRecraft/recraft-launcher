@@ -241,13 +241,14 @@ function setupCounter() {
 }
 
 async function doLogin() {
-  setStatus("Connexion Microsoft…");
+  setStatus("Ouverture de la connexion Microsoft dans le navigateur…");
   try {
     const profile = await window.api.authLogin();
     renderAccount(profile);
     setStatus("Connecté en tant que " + profile.name);
   } catch (e) {
-    setStatus("Échec de connexion : " + (e.message || e));
+    const msg = (e.message || String(e)).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
+    setStatus("Échec de connexion : " + msg);
   }
 }
 

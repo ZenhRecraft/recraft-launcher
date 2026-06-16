@@ -57,6 +57,11 @@
     "refreshSeconds": 60
   },
 
+  "auth": {
+    "_comment": "Pour une connexion dans le navigateur (recommandé) : app Azure (compte perso) avec redirection http://localhost. Laisse vide pour l'ancienne fenêtre intégrée.",
+    "clientId": "00000000-0000-0000-0000-000000000000"
+  },
+
   "remote": {
     "_comment": "Mise à jour distante du modpack. L'adresse du serveur est définie de façon obfusquée dans src/backend/endpoint.js (pour ne pas exposer l'IP en clair dans l'.exe). Laissez url vide pour utiliser cette adresse ; renseignez url ici seulement pour la surcharger (dev/test).",
     "enabled": true,

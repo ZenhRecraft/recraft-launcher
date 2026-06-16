@@ -25,6 +25,9 @@ const FALLBACK = {
   remote: { enabled: false, url: "" },
   // Compteur de joueurs en ligne (via API JSON, pas de ping serveur).
   counter: { enabled: false, url: "", jsonPath: "online", refreshSeconds: 60 },
+  // Auth Microsoft : client_id d'une app Azure (avec redirect http://localhost)
+  // pour la connexion dans le navigateur. Vide = ancienne fenêtre intégrée.
+  auth: { clientId: "" },
 };
 
 function load() {

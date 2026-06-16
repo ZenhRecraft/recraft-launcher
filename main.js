@@ -74,7 +74,7 @@ function resolveGameDir() {
 
 // Config exposée au renderer : on retire les champs sensibles (endpoint distant).
 function rendererConfig(config) {
-  const { remote, ...safe } = config;
+  const { remote, auth, ...safe } = config;
   return safe;
 }
 
@@ -155,7 +155,9 @@ ipcMain.handle("auth:silent", async () => {
 });
 
 ipcMain.handle("auth:login", async () => {
-  const res = await auth.login();
+  const res = await auth.login(() =>
+    send("status", "Une page de connexion Microsoft s'est ouverte dans ton navigateur — connecte-toi là-bas, puis reviens.")
+  );
   currentToken = res.token;
   return res.profile;
 });
