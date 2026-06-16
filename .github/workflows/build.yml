@@ -35,7 +35,9 @@ jobs:
         run: npm ci || npm install
 
       - name: Build
-        run: npm run dist
+        # --publish never : electron-builder ne publie pas lui-même
+        # (c'est le job "release" qui crée la Release à partir des artifacts).
+        run: npm run dist -- --publish never
         env:
           # Pas de signature de code (builds non signés).
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
