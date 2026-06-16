@@ -1,6 +1,6 @@
 {
   "_comment": "Source de vérité du modpack. Modifiez le contenu de pack/ puis INCREMENTEZ packVersion pour pousser une mise à jour aux joueurs.",
-  "packVersion": "1.0.0",
+  "packVersion": "1.1.0",
   "mirror": ["mods"],
   "copyOnUpdate": [
     "config",

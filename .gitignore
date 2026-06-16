@@ -3,6 +3,9 @@ node_modules/
 dist/
 *.log
 
+# Archives (ex: pack.zip créé pour l'upload manuel) — trop volumineux pour git
+*.zip
+
 # Config locale de l'éditeur / Claude Code
 .claude/
 

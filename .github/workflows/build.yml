@@ -1,0 +1,66 @@
+name: Build launcher (Windows / Linux / macOS)
+
+# Compile le launcher pour les 3 OS et publie les exécutables.
+# - Lancement manuel : onglet "Actions" -> "Build launcher" -> "Run workflow".
+# - OU au push d'un tag commençant par "v" (ex: v1.0.0) -> crée une Release
+#   GitHub avec les 3 fichiers attachés (prêts à télécharger pour les joueurs).
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: "*.exe"
+          - os: ubuntu-latest
+            artifact: "*.AppImage"
+          - os: macos-latest
+            artifact: "*.dmg"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build
+        run: npm run dist
+        env:
+          # Pas de signature de code (builds non signés).
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-${{ matrix.os }}
+          path: |
+            dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    # Crée une Release avec les 3 exécutables quand on pousse un tag "v*".
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true

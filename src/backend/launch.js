@@ -1,5 +1,6 @@
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
 const { Client } = require("minecraft-launcher-core");
 const settingsStore = require("./settings");
@@ -7,6 +8,44 @@ const packManager = require("./packManager");
 const remotePack = require("./remotePack");
 const endpoint = require("./endpoint");
 const paths = require("./paths");
+
+/**
+ * Sous Windows, lance le jeu avec javaw.exe (Java "fenêtré", SANS console noire)
+ * plutôt que java.exe (qui ouvre une fenêtre d'invite de commandes).
+ * @returns {string|undefined} chemin/commande Java à passer à MCLC
+ */
+function resolveJavaExecutable(userJavaPath) {
+  const set = (userJavaPath || "").trim();
+
+  if (process.platform !== "win32") {
+    return set || undefined; // Linux/macOS : pas de console parasite
+  }
+
+  // 1) Chemin renseigné par l'utilisateur -> convertir vers javaw.exe.
+  if (set) {
+    try {
+      if (fs.statSync(set).isDirectory()) {
+        for (const c of [path.join(set, "bin", "javaw.exe"), path.join(set, "javaw.exe")]) {
+          if (fs.existsSync(c)) return c;
+        }
+      }
+    } catch {}
+    if (/java\.exe$/i.test(set)) {
+      const w = set.replace(/java\.exe$/i, "javaw.exe");
+      if (fs.existsSync(w)) return w;
+    }
+    return set; // déjà javaw, ou commande nue
+  }
+
+  // 2) Sinon, via JAVA_HOME si disponible.
+  if (process.env.JAVA_HOME) {
+    const c = path.join(process.env.JAVA_HOME, "bin", "javaw.exe");
+    if (fs.existsSync(c)) return c;
+  }
+
+  // 3) Repli : "javaw" depuis le PATH (présent à côté de java.exe).
+  return "javaw";
+}
 
 /**
  * Lancement de Minecraft Forge 1.20.1 via minecraft-launcher-core.
@@ -81,7 +120,9 @@ async function launchGame(token, config, emit, options = {}) {
   };
 
   if (forgeInstaller) opts.forge = forgeInstaller;
-  if (settings.javaPath && settings.javaPath.trim()) opts.javaPath = settings.javaPath.trim();
+  // javaw.exe sous Windows -> pas de fenêtre d'invite de commandes au lancement.
+  const javaExe = resolveJavaExecutable(settings.javaPath);
+  if (javaExe) opts.javaPath = javaExe;
   if (jvmArgs.length) opts.customArgs = jvmArgs;
 
   // Connexion directe au serveur (Minecraft 1.20+ : --quickPlayMultiplayer).

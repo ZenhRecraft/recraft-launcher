@@ -10,7 +10,9 @@
     "build-manifest": "node scripts/build-manifest.js",
     "serve": "node scripts/serve-pack.js",
     "dist": "electron-builder",
-    "dist:win": "electron-builder --win"
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
     "minecraft-launcher-core": "^3.18.2",
@@ -40,6 +42,23 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Game",
+      "icon": "theme/assets/icon.png",
+      "artifactName": "Recraft-Launcher-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] }
+      ],
+      "category": "public.app-category.games",
+      "icon": "theme/assets/icon.png",
+      "artifactName": "Recraft-Launcher-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
     }
   }
 }
