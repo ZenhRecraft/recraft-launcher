@@ -1,9 +1,16 @@
 name: Build launcher (Windows / Linux / macOS)
 
-# Compile le launcher pour les 3 OS et publie les exécutables.
-# - Lancement manuel : onglet "Actions" -> "Build launcher" -> "Run workflow".
-# - OU au push d'un tag commençant par "v" (ex: v1.0.0) -> crée une Release
-#   GitHub avec les 3 fichiers attachés (prêts à télécharger pour les joueurs).
+# Compile le launcher pour les 3 OS.
+# - Lancement manuel ("Actions" -> "Build launcher" -> "Run workflow") :
+#   compile et téléverse les binaires comme artifacts (pas de release).
+# - Au push d'un tag "v*" (ex: v1.1.0) : compile ET publie une Release
+#   (brouillon) sur le dépôt PUBLIC des releases, avec les métadonnées
+#   d'auto-update (latest.yml / latest-linux.yml / latest-mac.yml) que
+#   electron-updater lira chez les joueurs.
+#
+# Pré-requis pour la publication : un secret de dépôt nommé GH_RELEASE_TOKEN
+# (Personal Access Token avec accès en écriture au dépôt
+#  ZenhRecraft/recraft-launcher-releases). Voir MISE-A-JOUR.md.
 
 on:
   workflow_dispatch: {}
@@ -18,11 +25,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: "*.exe"
+            artifact: "dist/*.exe"
           - os: ubuntu-latest
-            artifact: "*.AppImage"
+            artifact: "dist/*.AppImage"
           - os: macos-latest
-            artifact: "*.dmg"
+            artifact: "dist/*.dmg"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +41,19 @@ jobs:
       - name: Install dependencies
         run: npm ci || npm install
 
-      - name: Build
-        # --publish never : electron-builder ne publie pas lui-même
-        # (c'est le job "release" qui crée la Release à partir des artifacts).
-        run: npm run dist -- --publish never
+      - name: Build (+ publish on tags)
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "Tag détecté -> build + publication de la release"
+            npm run dist -- --publish always
+          else
+            echo "Build simple (artifacts only)"
+            npm run dist -- --publish never
+          fi
         env:
+          # Token d'écriture sur le dépôt PUBLIC des releases (auto-update).
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
           # Pas de signature de code (builds non signés).
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
@@ -46,23 +61,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: launcher-${{ matrix.os }}
-          path: |
-            dist/${{ matrix.artifact }}
-          if-no-files-found: error
-
-  release:
-    # Crée une Release avec les 3 exécutables quand on pousse un tag "v*".
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/**/*
-          generate_release_notes: true
+          path: ${{ matrix.artifact }}
+          if-no-files-found: warn

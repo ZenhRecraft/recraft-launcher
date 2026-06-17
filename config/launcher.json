@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.0.0",
+  "version": "1.1.0",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,26 @@
 
   "server": {
     "address": "play.recraft.fr"
+  },
+
+  "seasons": {
+    "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
+    "current": 8,
+    "schedule": [
+      { "label": "Propositions de modpacks", "date": "2026-06-21" },
+      { "label": "Vote du prochain modpack", "date": "2026-06-28" },
+      { "label": "Fin de la saison 8", "date": "2026-07-11" }
+    ],
+    "list": [
+      { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
+      { "n": 2, "name": "Prominence II", "style": "RPG-aventure (Hasturian Era) : classes, quêtes scénarisées et grande exploration." },
+      { "n": 3, "name": "FTB Stoneblock 4", "style": "Skyblock souterrain enfermé dans la pierre : automatisation, tech et minage infini." },
+      { "n": 4, "name": "Cobblemon Academy 2.0", "style": "Capture et combats de créatures façon Pokémon (Cobblemon) : élevage et arènes." },
+      { "n": 5, "name": "ATM9 (All The Mods 9)", "style": "Kitchen-sink géant tech + magie : tous les grands mods réunis, endgame colossal." },
+      { "n": 6, "name": "Society Sunlit", "style": "Aventure cozy et communautaire : confort de jeu (QoL), exploration douce et vie collective." },
+      { "n": 7, "name": "DeceasedCraft Beta", "style": "Apocalypse zombie : survie hardcore, armes à feu et villes modernes." },
+      { "n": 8, "name": "Project Infinity 0.1", "style": "Kitchen-sink tech lourd (Mekanism, AE2, NuclearCraft, ProjectE) : automatisation et énergie à l'infini." }
+    ]
   },
 
   "counter": {

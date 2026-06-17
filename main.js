@@ -10,10 +10,35 @@ const configStore = require("./src/backend/config");
 const auth = require("./src/backend/auth");
 const { launchGame } = require("./src/backend/launch");
 const packManager = require("./src/backend/packManager");
+const serverStatus = require("./src/backend/serverStatus");
+const newsStore = require("./src/backend/news");
+const stats = require("./src/backend/stats");
+const endpoint = require("./src/backend/endpoint");
 
 let mainWindow = null;
-// Token Minecraft courant (gardé côté main, jamais exposé au renderer).
+// Token + profil Minecraft courants (gardés côté main, jamais exposés au renderer).
 let currentToken = null;
+let currentProfile = null;
+
+// Verrou d'instance unique : empêche d'ouvrir deux launchers à la fois.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+// État de lancement du jeu : interdit de lancer deux fois le modpack.
+let gameRunning = false;
+let sessionStart = 0;
+// Dernier état connu de la mise à jour (rejoué quand le renderer est prêt).
+let lastUpdateState = null;
 
 // Évite qu'une rejection imprévue ne fasse planter silencieusement le process.
 process.on("unhandledRejection", (reason) => {
@@ -42,6 +67,56 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, "src", "renderer", "index.html"));
   mainWindow.on("closed", () => (mainWindow = null));
+
+  // Une fois l'UI chargée : rejoue le dernier état de MAJ + lance la vérification.
+  mainWindow.webContents.on("did-finish-load", () => {
+    if (lastUpdateState) send("update", lastUpdateState);
+    setupAutoUpdate();
+  });
+}
+
+/* ------------------------- Mise à jour automatique ----------------------- */
+// Auto-update via electron-updater (dépôt GitHub public des releases). Ne fait
+// rien en développement (pas d'app-update.yml).
+let autoUpdateStarted = false;
+function setupAutoUpdate() {
+  if (autoUpdateStarted || !app.isPackaged) return;
+  autoUpdateStarted = true;
+
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require("electron-updater"));
+  } catch {
+    return; // dépendance absente -> pas de MAJ auto
+  }
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  const setState = (state) => { lastUpdateState = state; send("update", state); };
+
+  autoUpdater.on("update-available", (info) =>
+    setState({ state: "available", version: info && info.version }));
+  autoUpdater.on("download-progress", (p) =>
+    send("update", { state: "downloading", percent: Math.round(p.percent || 0) }));
+  autoUpdater.on("update-downloaded", (info) =>
+    setState({ state: "ready", version: info && info.version }));
+  autoUpdater.on("error", (e) =>
+    send("update", { state: "error", message: String(e && e.message ? e.message : e) }));
+
+  ipcMain.handle("update:install", () => {
+    try { autoUpdater.quitAndInstall(); } catch (e) { return String(e); }
+    return true;
+  });
+
+  autoUpdater.checkForUpdates().catch((e) => console.error("[update]", e));
+}
+
+// URL de base du serveur de pack (obfusquée), pour les actus distantes.
+function remoteBaseUrl() {
+  const cfg = configStore.load().remote || {};
+  if (!cfg.enabled) return "";
+  return cfg.url && cfg.url.trim() ? cfg.url.trim() : endpoint.remoteUrl();
 }
 
 let minimizeTimer = null;
@@ -105,6 +180,7 @@ ipcMain.handle("config:get", async () => {
     themeDir: paths.themeDir,
     modCount: packManager.countMods(resolveGameDir()),
     packVersion: await packManager.readManifestVersion(),
+    optimizedJvmArgs: settingsStore.OPTIMIZED_JVM_ARGS,
   };
 });
 
@@ -137,6 +213,36 @@ ipcMain.handle("counter:get", async () => {
   }
 });
 
+// Statut du serveur Minecraft (joueurs en ligne) via Server List Ping.
+ipcMain.handle("server:status", async () => {
+  const addr = (configStore.load().server || {}).address || "";
+  if (!addr) return null;
+  return serverStatus.status(addr);
+});
+
+/* ----------------------------- Actualités -------------------------------- */
+ipcMain.handle("news:get", async () => {
+  const config = configStore.load();
+  const legacy = (config.content || {}).news || [];
+  try {
+    return await newsStore.getNews(remoteBaseUrl(), legacy);
+  } catch {
+    return legacy;
+  }
+});
+
+/* ------------------------------- Stats ----------------------------------- */
+ipcMain.handle("stats:get", () => {
+  if (!currentProfile) return null;
+  const s = stats.get(currentProfile.uuid) || {};
+  return { ...s, name: currentProfile.name, uuid: currentProfile.uuid };
+});
+
+/* ------------------------------ Dossiers --------------------------------- */
+ipcMain.handle("app:version", () => app.getVersion());
+ipcMain.handle("app:openLauncherDir", () => shell.openPath(paths.dataDir));
+ipcMain.handle("app:openInstanceDir", () => shell.openPath(resolveGameDir()));
+
 /* ----------------------------- Réglages ---------------------------- */
 ipcMain.handle("settings:get", () => settingsStore.load());
 ipcMain.handle("settings:save", (_e, patch) => settingsStore.save(patch));
@@ -161,7 +267,7 @@ ipcMain.handle("shell:openPath", (_e, p) => shell.openPath(p));
 /* ------------------------ Authentification ------------------------- */
 ipcMain.handle("auth:silent", async () => {
   const res = await auth.silent();
-  if (res) currentToken = res.token;
+  if (res) { currentToken = res.token; currentProfile = res.profile; }
   return res ? res.profile : null;
 });
 
@@ -172,21 +278,48 @@ ipcMain.handle("auth:login", async () => {
     send("device-code", info);
   });
   currentToken = res.token;
+  currentProfile = res.profile;
   return res.profile;
 });
 
 ipcMain.handle("auth:logout", () => {
   auth.logout();
   currentToken = null;
+  currentProfile = null;
   return true;
 });
 
 /* ------------------------------ Jeu -------------------------------- */
+
+// Relais d'événements du lancement : suit l'état du jeu + les statistiques.
+function gameEmit({ type, payload }) {
+  if (type === "launched") {
+    sessionStart = Date.now();
+    if (currentProfile) stats.recordLaunch(currentProfile.uuid, currentProfile.name);
+  } else if (type === "close") {
+    if (currentProfile && sessionStart) {
+      stats.recordSession(currentProfile.uuid, Date.now() - sessionStart);
+    }
+    sessionStart = 0;
+    gameRunning = false;
+  } else if (type === "error") {
+    gameRunning = false;
+  }
+  send(type, payload);
+}
+
 ipcMain.handle("game:launch", async (_e, options = {}) => {
   if (!currentToken) throw new Error("Vous devez être connecté pour jouer.");
+  // Une seule instance du modpack à la fois (les 2 boutons partagent ce verrou).
+  if (gameRunning) {
+    send("status", "Le jeu est déjà lancé.");
+    return { ok: false, alreadyRunning: true };
+  }
+  gameRunning = true;
+
   const config = configStore.load();
   try {
-    await launchGame(currentToken, config, ({ type, payload }) => send(type, payload), options);
+    await launchGame(currentToken, config, gameEmit, options);
     if (!settingsStore.load().keepLauncherOpen) {
       // Laisse le temps au jeu de démarrer avant de réduire le launcher.
       // Annulé automatiquement (cf. send) si un 'error'/'close' survient avant.
@@ -197,6 +330,7 @@ ipcMain.handle("game:launch", async (_e, options = {}) => {
     }
     return { ok: true };
   } catch (e) {
+    gameRunning = false;
     send("error", e.message || String(e));
     throw e;
   }

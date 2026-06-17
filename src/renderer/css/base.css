@@ -277,3 +277,203 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .device-card .btn { margin: 6px 4px; }
 
 .hidden { display: none; }
+
+/* =========================================================================
+   v1.1 — animations, saisons, profil, MAJ, compteur joueurs, communauté
+   ========================================================================= */
+
+/* ----- Transitions générales (survols agréables) ----- */
+.btn, .btn-sm, .nav-item, .links a, .win-btn, .news-card, .season-card,
+.acc-btn, .logout, .modal-close {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease,
+              transform .15s ease, box-shadow .2s ease, opacity .2s ease;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn-sm:hover { border-color: var(--accent); background: var(--accent-deep); }
+.nav-item { position: relative; }
+.nav-item:hover { transform: translateX(2px); }
+.brand-logo { transition: filter .3s ease, transform .3s ease; }
+.brand-logo:hover { transform: scale(1.06) rotate(-3deg); filter: drop-shadow(0 0 12px var(--accent)); }
+
+/* ----- Transition d'entrée des vues (Accueil / Saisons / Paramètres) ----- */
+.view { animation: viewIn .28s ease both; }
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.view.hidden { animation: none; }
+
+.section-title {
+  font-family: var(--font-title); font-size: 13px; color: var(--text);
+  text-shadow: 2px 2px 0 var(--accent-deep); margin: 24px 0 12px;
+}
+.view-sub { color: var(--text-dim); font-size: 13px; margin-bottom: 18px; }
+.empty { color: var(--text-dim); font-size: 13px; }
+
+/* ----- Écran de démarrage (splash) ----- */
+.splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(900px 500px at 50% 35%, #1c1030, #0a0612 70%);
+  transition: opacity .55s ease;
+}
+.splash.splash-hide { opacity: 0; pointer-events: none; }
+.splash-logo {
+  width: 132px; height: 132px; object-fit: contain;
+  filter: drop-shadow(0 0 26px rgba(176,38,255,.6));
+  animation: splashLogo 1.6s ease both;
+}
+@keyframes splashLogo {
+  0%   { opacity: 0; transform: scale(.6) translateY(14px); }
+  55%  { opacity: 1; transform: scale(1.05) translateY(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.splash-name {
+  font-family: var(--font-title); font-size: 22px; color: #fff;
+  text-shadow: 3px 3px 0 var(--accent-deep), 0 0 18px rgba(176,38,255,.5);
+  letter-spacing: 2px; animation: viewIn .8s .35s ease both;
+}
+.splash-loader {
+  width: 180px; height: 4px; border-radius: 4px; overflow: hidden;
+  background: rgba(255,255,255,.12);
+}
+.splash-loader span {
+  display: block; height: 100%; width: 40%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  animation: splashBar 1.1s ease-in-out infinite;
+}
+@keyframes splashBar {
+  0% { margin-left: -40%; } 100% { margin-left: 100%; }
+}
+
+/* ----- Bandeau de mise à jour ----- */
+.update-banner {
+  position: relative; z-index: 9; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 7px 16px; font-size: 12.5px; color: #fff;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+  border-bottom: 1px solid var(--accent-2);
+  animation: viewIn .3s ease both;
+}
+.update-banner .btn-sm { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.4); }
+.update-banner .btn-sm:hover { background: rgba(0,0,0,.45); border-color: #fff; }
+
+/* ----- Compteur joueurs (barre de lancement, à côté de JOUER) ----- */
+.server-box {
+  flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+  padding: 8px 16px; border-radius: 12px; min-width: 92px;
+  background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(6px);
+}
+.server-players {
+  font-family: var(--font-title); font-size: 16px; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.server-players::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%;
+  background: #4ade80; box-shadow: 0 0 8px #4ade80; animation: pulse 2s ease-in-out infinite;
+}
+.server-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; margin-top: 3px; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* ----- Compte : boutons Profil / Déconnexion ----- */
+.account .acc-actions { display: flex; gap: 10px; margin-top: 3px; }
+.account .acc-btn {
+  font-size: 11px; color: var(--accent-2); background: none; border: none; padding: 0; cursor: pointer;
+}
+.account .acc-btn:hover { color: var(--accent); text-decoration: underline; }
+
+/* ----- Compte à rebours des saisons ----- */
+.countdown {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 18px; max-width: 760px; backdrop-filter: blur(6px);
+}
+.countdown-title { font-size: 14px; color: var(--text); margin-bottom: 12px; }
+.countdown-title b { color: var(--accent-2); }
+.countdown-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.cd-pill {
+  flex: 1; min-width: 150px; padding: 12px 14px; border-radius: 10px;
+  background: rgba(0,0,0,.28); border: 1px solid var(--border); text-align: center;
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.cd-pill:hover { transform: translateY(-2px); }
+.cd-pill.soon { border-color: var(--accent); box-shadow: 0 0 14px rgba(176,38,255,.3); }
+.cd-pill.past { opacity: .5; filter: grayscale(.6); }
+.cd-days { font-family: var(--font-title); font-size: 13px; color: var(--accent-2); margin-bottom: 6px; }
+.cd-label { font-size: 12px; color: var(--text); }
+.cd-date { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+
+/* ----- Bannière communauté ----- */
+.community {
+  position: relative; max-width: 760px; margin: 0 0 6px; border-radius: var(--radius);
+  overflow: hidden; border: 1px solid var(--accent); box-shadow: 0 8px 30px rgba(0,0,0,.45), 0 0 0 1px rgba(176,38,255,.25);
+  animation: viewIn .4s ease both;
+}
+.community img { display: block; width: 100%; max-height: 280px; object-fit: cover; transition: transform .5s ease; }
+.community:hover img { transform: scale(1.04); }
+.community figcaption {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px 10px;
+  font-family: var(--font-title); font-size: 12px; color: #fff; letter-spacing: 1px;
+  background: linear-gradient(180deg, transparent, rgba(10,6,18,.9));
+  text-shadow: 2px 2px 0 var(--accent-deep);
+}
+
+/* ----- Actualités (avec image) ----- */
+.news-card { display: flex; flex-direction: column; overflow: hidden; }
+.news-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.news-img { max-height: 220px; object-fit: cover; margin: -16px -18px 12px; width: calc(100% + 36px); }
+.news-body { display: flex; flex-direction: column; }
+
+/* ----- Saisons (page) ----- */
+.seasons-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px;
+}
+.season-card {
+  display: flex; gap: 14px; align-items: flex-start; padding: 16px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); backdrop-filter: blur(6px);
+}
+.season-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,.4); }
+.season-card.current { border-color: var(--accent); box-shadow: 0 0 18px rgba(176,38,255,.35); }
+.season-badge {
+  flex-shrink: 0; width: 48px; height: 48px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-title); font-size: 14px; color: #fff;
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent)); text-shadow: 1px 1px 0 rgba(0,0,0,.4);
+}
+.season-card.current .season-badge { box-shadow: 0 0 14px var(--accent); }
+.season-name { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.season-now { font-family: var(--font); font-size: 10px; font-weight: 700; color: #fff; background: var(--accent); padding: 2px 7px; border-radius: 20px; letter-spacing: .3px; }
+.season-style { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+/* ----- Indicateur d'enregistrement auto ----- */
+.saved-hint { color: var(--accent-2); font-size: 12px; opacity: 0; transition: opacity .25s ease; }
+.saved-hint.show { opacity: 1; }
+.app-version { margin-top: 18px; font-size: 11px; color: var(--text-dim); }
+
+/* ----- Fenêtres modales (profil) ----- */
+.modal-box {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 5, 14, .72); backdrop-filter: blur(5px);
+  animation: viewIn .2s ease both;
+}
+.modal-box.hidden { display: none; }
+.modal-card {
+  position: relative; background: var(--panel-2); border: 1px solid var(--accent);
+  border-radius: var(--radius); padding: 26px 30px; min-width: 420px; max-width: 480px;
+  box-shadow: 0 16px 50px rgba(0,0,0,.55); animation: cardPop .3s ease both;
+}
+@keyframes cardPop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-close {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 8px;
+  background: transparent; color: var(--text-dim); border: none; font-size: 14px;
+}
+.modal-close:hover { background: var(--danger); color: #fff; }
+.profile-head { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+.profile-skin { width: 56px; height: 112px; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(176,38,255,.5)); }
+.profile-name { font-family: var(--font-title); font-size: 16px; color: var(--text); text-shadow: 2px 2px 0 var(--accent-deep); }
+.profile-uuid { font-size: 10px; color: var(--text-dim); margin-top: 8px; word-break: break-all; max-width: 300px; }
+.profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat-tile { background: rgba(0,0,0,.3); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+.stat-value { font-family: var(--font-title); font-size: 14px; color: var(--accent-2); margin-bottom: 6px; }
+.stat-label { font-size: 11px; color: var(--text-dim); line-height: 1.35; }

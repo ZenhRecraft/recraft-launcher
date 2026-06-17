@@ -9,6 +9,7 @@ const packManager = require("./packManager");
 const remotePack = require("./remotePack");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
+const serverList = require("./serverList");
 const paths = require("./paths");
 
 /** Numéro de version majeur d'un exécutable Java (0 si introuvable/illisible). */
@@ -142,6 +143,19 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "status", payload: "Préparation du modpack local…" });
     const local = await packManager.sync(gameDir, emit);
     emit({ type: "log", payload: `Modpack local v${local.packVersion}` });
+  }
+
+  // 1bis) Pré-ajoute le serveur RE:CRAFT à la liste multijoueur (une seule fois,
+  // sans écraser les serveurs déjà ajoutés par le joueur).
+  try {
+    const addr = config.server && config.server.address ? config.server.address.trim() : "";
+    if (!settings.defaultServerAdded && addr) {
+      const r = serverList.ensureServer(gameDir, { name: config.serverName || "RE:CRAFT", ip: addr });
+      if (r.added) emit({ type: "log", payload: `Serveur ajouté au multijoueur : ${addr}` });
+      if (r.added || r.reason === "already-present") settingsStore.save({ defaultServerAdded: true });
+    }
+  } catch (e) {
+    emit({ type: "log", payload: "Ajout du serveur multijoueur ignoré : " + (e.message || e) });
   }
 
   // 2) Résout l'installateur Forge (instance d'abord, pack embarqué ensuite).

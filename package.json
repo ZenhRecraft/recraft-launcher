@@ -1,6 +1,6 @@
 {
   "name": "recraft-launcher",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Launcher Minecraft customisable pour le serveur Recraft (Forge 1.20.1)",
   "main": "main.js",
   "author": "Recraft",
@@ -15,6 +15,7 @@
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
+    "electron-updater": "^6.8.9",
     "minecraft-launcher-core": "^3.18.2",
     "msmc": "^4.1.0"
   },
@@ -35,7 +36,17 @@
       "node_modules/**/*"
     ],
     "extraResources": [
-      { "from": "pack/forge", "to": "pack/forge" }
+      {
+        "from": "pack/forge",
+        "to": "pack/forge"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ZenhRecraft",
+        "repo": "recraft-launcher-releases"
+      }
     ],
     "win": {
       "target": "nsis",
@@ -47,14 +58,29 @@
       "createDesktopShortcut": true
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Game",
       "icon": "theme/assets/icon.png",
       "artifactName": "Recraft-Launcher-${version}.${ext}"
     },
     "mac": {
       "target": [
-        { "target": "dmg", "arch": ["x64", "arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ],
       "category": "public.app-category.games",
       "icon": "theme/assets/icon.png",

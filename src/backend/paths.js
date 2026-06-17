@@ -46,6 +46,7 @@ const paths = {
   themeCss: path.join(appRoot, "theme", "theme.css"),
   settingsFile: path.join(dataDir, "settings.json"),
   accountFile: path.join(dataDir, "account.json"),
+  statsFile: path.join(dataDir, "stats.json"),
 };
 
 function ensureDirs() {

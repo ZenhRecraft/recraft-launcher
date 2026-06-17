@@ -5,13 +5,14 @@
 const $ = (sel) => document.querySelector(sel);
 let CONFIG = null;
 let THEME_DIR = "";
+let OPTIMIZED_JVM = "";
 let connected = false;
 let launching = false;
+let lastProfile = null;
 
 /* ----------------------------- Utilitaires ------------------------- */
 function fileUrl(relOrAbs) {
   if (!relOrAbs) return "";
-  // Chemin relatif au dossier theme/.
   const path = relOrAbs.replace(/\\/g, "/");
   if (/^([a-zA-Z]:|\/)/.test(path)) return "file:///" + path.replace(/^\/+/, "");
   return "file:///" + (THEME_DIR.replace(/\\/g, "/") + "/" + path).replace(/^\/+/, "");
@@ -19,7 +20,6 @@ function fileUrl(relOrAbs) {
 
 function setStatus(text) { $("#status-text").textContent = text || ""; }
 
-// Ajout via noeud texte (évite la concaténation O(n²)) + buffer borné.
 function appendLog(line) {
   const log = $("#log");
   log.appendChild(document.createTextNode(line + "\n"));
@@ -27,8 +27,6 @@ function appendLog(line) {
   if (!log.classList.contains("hidden")) log.scrollTop = log.scrollHeight;
 }
 
-// Réserve dynamiquement la largeur réelle de la zone compte/compteur (haut droite)
-// pour que le contenu de l'accueil ne passe jamais dessous.
 function updateToprightReserve() {
   requestAnimationFrame(() => {
     const el = document.querySelector(".topright");
@@ -36,21 +34,39 @@ function updateToprightReserve() {
   });
 }
 
+/* ----------------------------- Dates ------------------------------- */
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+  "août", "septembre", "octobre", "novembre", "décembre"];
+
+function formatFR(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d)) return dateStr;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const t = new Date(dateStr + "T00:00:00");
+  if (isNaN(t)) return null;
+  return Math.round((t - today) / 86400000);
+}
+
+function daysLabel(n) {
+  if (n === null) return "";
+  if (n < 0) return "Terminé";
+  if (n === 0) return "Aujourd'hui";
+  if (n === 1) return "Demain";
+  return `Dans ${n} jours`;
+}
+
 /* --------------------------- Application thème --------------------- */
 function applyTheme(themeCss) {
   const t = CONFIG.theme || {};
   const root = document.documentElement;
-
-  // Variables de couleur définies dans launcher.json.
-  for (const [k, v] of Object.entries(t.colors || {})) {
-    root.style.setProperty(k, v);
-  }
-  // Image de fond + logo.
+  for (const [k, v] of Object.entries(t.colors || {})) root.style.setProperty(k, v);
   if (t.background) root.style.setProperty("--bg-image", `url("${fileUrl(t.background)}")`);
   if (t.backgroundSize) root.style.setProperty("--bg-size", t.backgroundSize);
-  if (t.logo) $("#logo").src = fileUrl(t.logo);
-
-  // CSS éditable de l'utilisateur (a le dernier mot).
+  if (t.logo) { $("#logo").src = fileUrl(t.logo); $("#splash-logo").src = fileUrl(t.logo); }
   $("#theme-style").textContent = themeCss || "";
 }
 
@@ -62,18 +78,13 @@ function applyContent() {
   document.title = CONFIG.appName || "Recraft Launcher";
   $("#slogan").textContent = c.slogan || "";
 
-  // News
-  const news = $("#news");
-  news.innerHTML = "";
-  for (const n of c.news || []) {
-    const card = document.createElement("div");
-    card.className = "news-card";
-    card.innerHTML = `<h3></h3><div class="date"></div><p></p>`;
-    card.querySelector("h3").textContent = n.title || "";
-    card.querySelector(".date").textContent = n.date || "";
-    card.querySelector("p").textContent = n.body || "";
-    news.appendChild(card);
-  }
+  // Bannière communauté (image locale)
+  const comm = $("#community");
+  const commImg = $("#community-img");
+  const commSrc = (CONFIG.theme && CONFIG.theme.community) || "assets/community.png";
+  commImg.onerror = () => comm.classList.add("hidden");
+  commImg.onload = () => comm.classList.remove("hidden");
+  commImg.src = fileUrl(commSrc);
 
   // Liens
   const links = $("#links");
@@ -85,6 +96,90 @@ function applyContent() {
     a.onclick = (e) => { e.preventDefault(); window.api.openExternal(l.url); };
     links.appendChild(a);
   }
+
+  renderCountdown();
+  renderSeasons();
+}
+
+/* --------------------------- Actualités ---------------------------- */
+async function renderNews() {
+  const news = $("#news");
+  let list = [];
+  try { list = await window.api.getNews(); } catch {}
+  news.innerHTML = "";
+  if (!list || !list.length) { news.innerHTML = `<p class="empty">Aucune actualité pour le moment.</p>`; return; }
+  for (const n of list) {
+    const card = document.createElement("div");
+    card.className = "news-card";
+    if (n.image) {
+      const img = document.createElement("img");
+      img.className = "news-img";
+      img.alt = "";
+      img.src = fileUrl(n.image);
+      img.onerror = () => img.remove();
+      card.appendChild(img);
+    }
+    const body = document.createElement("div");
+    body.className = "news-body";
+    const h3 = document.createElement("h3"); h3.textContent = n.title || "";
+    const date = document.createElement("div"); date.className = "date"; date.textContent = n.date || "";
+    const p = document.createElement("p"); p.textContent = n.body || "";
+    body.append(h3, date, p);
+    card.appendChild(body);
+    news.appendChild(card);
+  }
+}
+
+/* --------------------------- Compte à rebours ---------------------- */
+function renderCountdown() {
+  const box = $("#countdown");
+  const s = CONFIG.seasons || {};
+  const schedule = (s.schedule || []).filter((x) => x && x.date);
+  if (!schedule.length) { box.classList.add("hidden"); return; }
+
+  box.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "countdown-title";
+  title.innerHTML = `⏳ <b>Saison ${s.current || ""}</b> — échéances à venir`;
+  box.appendChild(title);
+
+  const row = document.createElement("div");
+  row.className = "countdown-row";
+  for (const item of schedule) {
+    const n = daysUntil(item.date);
+    const pill = document.createElement("div");
+    pill.className = "cd-pill" + (n !== null && n >= 0 && n <= 3 ? " soon" : "") + (n !== null && n < 0 ? " past" : "");
+    pill.innerHTML =
+      `<div class="cd-days">${daysLabel(n)}</div>` +
+      `<div class="cd-label">${item.label || ""}</div>` +
+      `<div class="cd-date">${formatFR(item.date)}</div>`;
+    row.appendChild(pill);
+  }
+  box.appendChild(row);
+  box.classList.remove("hidden");
+}
+
+/* ------------------------------ Saisons ---------------------------- */
+function renderSeasons() {
+  const grid = $("#seasons-grid");
+  const s = CONFIG.seasons || {};
+  const list = s.list || [];
+  grid.innerHTML = "";
+  // Plus récentes en premier.
+  const ordered = [...list].sort((a, b) => (b.n || 0) - (a.n || 0));
+  for (const season of ordered) {
+    const isCurrent = season.n === s.current;
+    const card = document.createElement("div");
+    card.className = "season-card" + (isCurrent ? " current" : "");
+    card.innerHTML =
+      `<div class="season-badge">S${season.n}</div>` +
+      `<div class="season-info">` +
+        `<div class="season-name">${season.name || ""}${isCurrent ? `<span class="season-now">Saison actuelle</span>` : ""}</div>` +
+        `<div class="season-style"></div>` +
+      `</div>`;
+    card.querySelector(".season-style").textContent = season.style || "";
+    grid.appendChild(card);
+  }
 }
 
 /* ----------------------------- Navigation -------------------------- */
@@ -94,13 +189,43 @@ function setupNav() {
       document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const view = btn.dataset.view;
-      $("#view-home").classList.toggle("hidden", view !== "home");
-      $("#view-settings").classList.toggle("hidden", view !== "settings");
+      for (const v of ["home", "seasons", "settings"]) {
+        $("#view-" + v).classList.toggle("hidden", v !== view);
+      }
     };
   });
 }
 
 /* ----------------------------- Réglages ---------------------------- */
+let saveTimer = null;
+
+function collectSettings() {
+  return {
+    ramMaxMb: +$("#ramMaxMb").value,
+    ramMinMb: +$("#ramMinMb").value,
+    width: +$("#width").value,
+    height: +$("#height").value,
+    fullscreen: $("#fullscreen").checked,
+    jvmArgs: $("#jvmArgs").value,
+    javaPath: $("#javaPath").value,
+    gameDir: $("#gameDir").value,
+    keepLauncherOpen: $("#keepLauncherOpen").checked,
+  };
+}
+
+// Enregistrement AUTOMATIQUE (anti-rebond) : plus besoin de bouton "Enregistrer".
+function autoSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    saveTimer = null;
+    await window.api.saveSettings(collectSettings());
+    const hint = $("#saved-hint");
+    hint.textContent = "✓ Enregistré";
+    hint.classList.add("show");
+    setTimeout(() => hint.classList.remove("show"), 1400);
+  }, 350);
+}
+
 async function loadSettingsUI() {
   const s = await window.api.getSettings();
   $("#ramMaxMb").value = s.ramMaxMb;
@@ -112,13 +237,9 @@ async function loadSettingsUI() {
   $("#javaPath").value = s.javaPath;
   $("#gameDir").value = s.gameDir;
   $("#keepLauncherOpen").checked = s.keepLauncherOpen;
-
-  $("#ramMaxMb").oninput = syncRam;
-  $("#ramMinMb").oninput = syncRam;
   syncRam();
 }
 
-// Maintient ramMin <= ramMax (sinon la JVM refuse de démarrer) et met à jour l'affichage.
 function syncRam() {
   const max = +$("#ramMaxMb").value;
   let min = +$("#ramMinMb").value;
@@ -128,43 +249,36 @@ function syncRam() {
 }
 
 function setupSettingsActions() {
-  $("#save-settings").onclick = async () => {
-    syncRam();
-    await window.api.saveSettings({
-      ramMaxMb: +$("#ramMaxMb").value,
-      ramMinMb: +$("#ramMinMb").value,
-      width: +$("#width").value,
-      height: +$("#height").value,
-      fullscreen: $("#fullscreen").checked,
-      jvmArgs: $("#jvmArgs").value,
-      javaPath: $("#javaPath").value,
-      gameDir: $("#gameDir").value,
-      keepLauncherOpen: $("#keepLauncherOpen").checked,
-    });
-    const hint = $("#saved-hint");
-    hint.textContent = "✓ Enregistré";
-    setTimeout(() => (hint.textContent = ""), 2000);
-  };
+  // Sauvegarde instantanée sur toute modification.
+  $("#ramMaxMb").oninput = () => { syncRam(); autoSave(); };
+  $("#ramMinMb").oninput = () => { syncRam(); autoSave(); };
+  for (const id of ["#width", "#height", "#jvmArgs", "#javaPath", "#gameDir"]) {
+    $(id).oninput = autoSave;
+  }
+  $("#fullscreen").onchange = autoSave;
+  $("#keepLauncherOpen").onchange = autoSave;
 
-  $("#reset-settings").onclick = async () => { await window.api.resetSettings(); loadSettingsUI(); };
+  $("#jvm-optimize").onclick = () => { $("#jvmArgs").value = OPTIMIZED_JVM; autoSave(); };
+
+  $("#reset-settings").onclick = async () => { await window.api.resetSettings(); await loadSettingsUI(); };
   $("#pick-java").onclick = async () => {
     const p = await window.api.pickFile([{ name: "Java", extensions: ["exe"] }, { name: "Tous", extensions: ["*"] }]);
-    if (p) $("#javaPath").value = p;
+    if (p) { $("#javaPath").value = p; autoSave(); }
   };
-  $("#pick-gamedir").onclick = async () => { const p = await window.api.pickDir(); if (p) $("#gameDir").value = p; };
-  $("#open-gamedir").onclick = () => window.api.openPath($("#gameDir").value || "");
+  $("#pick-gamedir").onclick = async () => { const p = await window.api.pickDir(); if (p) { $("#gameDir").value = p; autoSave(); } };
+  $("#open-instancedir").onclick = () => window.api.openInstanceDir();
+  $("#open-launcherdir").onclick = () => window.api.openLauncherDir();
   $("#reload-theme").onclick = async () => {
     const { config, themeCss } = await window.api.reloadTheme();
     if (config) CONFIG = config;
     applyTheme(themeCss);
     applyContent();
+    renderNews();
     updateToprightReserve();
   };
 }
 
 /* --------------------------- Authentification ---------------------- */
-// Affiche le skin du joueur avec repli si un service est indisponible.
-// (onerror attaché en JS : la CSP bloque les handlers inline.)
 function setupSkin(img, uuid) {
   if (!img || !uuid) return;
   const sources = [
@@ -172,17 +286,13 @@ function setupSkin(img, uuid) {
     `https://api.mineatar.io/body/full/${uuid}?scale=8`,
   ];
   let i = 0;
-  img.onerror = () => {
-    i += 1;
-    if (i < sources.length) img.src = sources[i];
-    else img.style.display = "none";
-  };
+  img.onerror = () => { i += 1; if (i < sources.length) img.src = sources[i]; else img.style.display = "none"; };
   img.src = sources[0];
 }
 
 function renderAccount(profile) {
-  const box = $("#device-box");
-  if (box) box.classList.add("hidden"); // connexion terminée -> on masque l'overlay
+  lastProfile = profile;
+  $("#device-box").classList.add("hidden");
   const el = $("#account");
   if (profile) {
     connected = true;
@@ -192,9 +302,13 @@ function renderAccount(profile) {
       <div class="acc-info">
         <div class="acc-label">Connecté</div>
         <div class="pseudo">${profile.name}</div>
-        <button class="logout" id="btn-logout">Se déconnecter</button>
+        <div class="acc-actions">
+          <button class="acc-btn" id="btn-profile">Profil</button>
+          <button class="logout" id="btn-logout">Déconnexion</button>
+        </div>
       </div>`;
     setupSkin($("#skin-img"), profile.uuid);
+    $("#btn-profile").onclick = openProfile;
     $("#btn-logout").onclick = async () => {
       await window.api.authLogout();
       connected = false;
@@ -210,34 +324,62 @@ function renderAccount(profile) {
   updateToprightReserve();
 }
 
-/* --------------------------- Compteur joueurs ---------------------- */
-async function refreshCounter() {
-  const el = $("#online-counter");
+/* ------------------------------ Profil ----------------------------- */
+function formatPlaytime(ms) {
+  const totalMin = Math.floor((ms || 0) / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0 && m === 0) return "Moins d'une minute";
+  return (h > 0 ? `${h} h ` : "") + `${m} min`;
+}
+
+function formatDate(ts) {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+async function openProfile() {
+  const box = $("#profile-box");
+  let s = null;
+  try { s = await window.api.getStats(); } catch {}
+  const p = lastProfile || {};
+  $("#profile-name").textContent = p.name || (s && s.name) || "Joueur";
+  $("#profile-uuid").textContent = p.uuid ? p.uuid : "";
+  setupSkin($("#profile-skin"), p.uuid);
+
+  const stats = s || { playtimeMs: 0, launches: 0, firstSeen: 0, lastPlayed: 0 };
+  const tiles = [
+    { label: "Temps de jeu (via launcher)", value: formatPlaytime(stats.playtimeMs) },
+    { label: "Sessions lancées", value: String(stats.launches || 0) },
+    { label: "Première connexion", value: formatDate(stats.firstSeen) },
+    { label: "Dernière session", value: formatDate(stats.lastPlayed) },
+  ];
+  $("#profile-stats").innerHTML = tiles.map((t) =>
+    `<div class="stat-tile"><div class="stat-value">${t.value}</div><div class="stat-label">${t.label}</div></div>`
+  ).join("");
+
+  box.classList.remove("hidden");
+}
+
+/* --------------------------- Statut serveur ------------------------ */
+async function refreshServer() {
+  const box = $("#server-box");
   try {
-    const r = await window.api.getCounter();
-    if (r && Number.isFinite(r.count)) {
-      el.textContent = `${r.count} en ligne`;
-      el.classList.remove("hidden");
-      updateToprightReserve();
+    const r = await window.api.getServerStatus();
+    if (r && Number.isFinite(r.online)) {
+      $("#server-players").textContent = r.max ? `${r.online} / ${r.max}` : `${r.online}`;
+      box.classList.remove("hidden");
       return;
     }
   } catch {}
-  el.classList.add("hidden");
-  updateToprightReserve();
+  box.classList.add("hidden");
 }
 
-let counterTimer = null;
-function setupCounter() {
-  const cfg = (CONFIG && CONFIG.counter) || {};
-  if (!cfg.enabled || !cfg.url) return;
-  const ms = Math.max(15, cfg.refreshSeconds || 60) * 1000;
-  const start = () => {
-    if (!counterTimer) { refreshCounter(); counterTimer = setInterval(refreshCounter, ms); }
-  };
-  const stop = () => {
-    if (counterTimer) { clearInterval(counterTimer); counterTimer = null; }
-  };
-  // Pause le rafraîchissement quand la fenêtre n'est pas visible (perf/réseau).
+let serverTimer = null;
+function setupServerStatus() {
+  const start = () => { if (!serverTimer) { refreshServer(); serverTimer = setInterval(refreshServer, 60000); } };
+  const stop = () => { if (serverTimer) { clearInterval(serverTimer); serverTimer = null; } };
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
   start();
 }
@@ -249,8 +391,7 @@ async function doLogin() {
     renderAccount(profile);
     setStatus("Connecté en tant que " + profile.name);
   } catch (e) {
-    const box = $("#device-box");
-    if (box) box.classList.add("hidden");
+    $("#device-box").classList.add("hidden");
     const msg = (e.message || String(e)).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
     setStatus("Échec de connexion : " + msg);
   }
@@ -264,6 +405,33 @@ function updatePlayButton() {
   joinBtn.disabled = !connected || launching;
 }
 
+/* --------------------------- Mise à jour --------------------------- */
+function handleUpdate(info) {
+  const banner = $("#update-banner");
+  const text = $("#update-text");
+  const action = $("#update-action");
+  action.style.display = "none";
+  switch (info.state) {
+    case "available":
+      text.textContent = `Mise à jour ${info.version || ""} disponible — téléchargement…`;
+      banner.classList.remove("hidden");
+      break;
+    case "downloading":
+      text.textContent = `Téléchargement de la mise à jour… ${info.percent || 0}%`;
+      banner.classList.remove("hidden");
+      break;
+    case "ready":
+      text.textContent = `Mise à jour ${info.version || ""} prête à installer.`;
+      action.textContent = "Redémarrer";
+      action.style.display = "";
+      action.onclick = () => window.api.installUpdate();
+      banner.classList.remove("hidden");
+      break;
+    default:
+      break; // 'error' : on reste silencieux (pas de bruit côté joueur)
+  }
+}
+
 /* ------------------------------ Jeu -------------------------------- */
 async function startLaunch(directConnect) {
   if (launching) return;
@@ -272,7 +440,8 @@ async function startLaunch(directConnect) {
   $("#progress").classList.remove("hidden");
   setStatus(directConnect ? "Connexion au serveur…" : "Initialisation…");
   try {
-    await window.api.launch({ directConnect: !!directConnect });
+    const r = await window.api.launch({ directConnect: !!directConnect });
+    if (r && r.alreadyRunning) { launching = false; updatePlayButton(); }
   } catch (e) {
     setStatus("Erreur : " + (e.message || e));
     launching = false;
@@ -287,6 +456,7 @@ function setupLaunch() {
   window.api.onLaunchEvent(({ type, payload }) => {
     switch (type) {
       case "status": setStatus(payload); break;
+      case "update": handleUpdate(payload || {}); break;
       case "device-code": {
         const info = payload || {};
         $("#device-code").textContent = info.userCode || "--------";
@@ -299,10 +469,7 @@ function setupLaunch() {
           setTimeout(() => (copy.textContent = "Copier le code"), 1500);
         };
         const cancel = $("#device-cancel");
-        if (cancel) cancel.onclick = () => {
-          $("#device-box").classList.add("hidden");
-          setStatus("Connexion annulée.");
-        };
+        if (cancel) cancel.onclick = () => { $("#device-box").classList.add("hidden"); setStatus("Connexion annulée."); };
         $("#device-box").classList.remove("hidden");
         setStatus("Connexion : saisis le code " + (info.userCode || "") + " sur microsoft.com/link.");
         break;
@@ -318,7 +485,6 @@ function setupLaunch() {
       case "launched":
         setStatus("Jeu lancé ✓");
         $("#progress-bar").style.width = "100%";
-        // Réactive les boutons (sinon ils restent bloqués si 'close' n'arrive jamais).
         launching = false;
         updatePlayButton();
         break;
@@ -331,7 +497,6 @@ function setupLaunch() {
         break;
       case "error":
         setStatus("Erreur : " + payload);
-        // Déplie les logs pour que le joueur voie le détail de l'échec.
         $("#log").classList.remove("hidden");
         $("#progress").classList.add("hidden");
         launching = false;
@@ -341,18 +506,31 @@ function setupLaunch() {
   });
 }
 
+/* ----------------------------- Splash ------------------------------ */
+function hideSplash(startedAt) {
+  const splash = $("#splash");
+  if (!splash) return;
+  const elapsed = Date.now() - startedAt;
+  const wait = Math.max(0, 1400 - elapsed); // garde le logo visible ~1,4 s mini
+  setTimeout(() => {
+    splash.classList.add("splash-hide");
+    setTimeout(() => splash.remove(), 600);
+  }, wait);
+}
+
 /* ----------------------------- Bootstrap --------------------------- */
 async function init() {
-  // Barre de titre
+  const startedAt = Date.now();
+
   $("#btn-min").onclick = () => window.api.minimize();
   $("#btn-close").onclick = () => window.api.close();
-
-  // Logs repliables
   $("#toggle-log").onclick = () => $("#log").classList.toggle("hidden");
+  $("#profile-close").onclick = () => $("#profile-box").classList.add("hidden");
 
   const data = await window.api.getConfig();
   CONFIG = data.config;
   THEME_DIR = data.themeDir;
+  OPTIMIZED_JVM = data.optimizedJvmArgs || "";
 
   applyTheme(data.themeCss);
   applyContent();
@@ -365,17 +543,21 @@ async function init() {
   await loadSettingsUI();
   setupSettingsActions();
   setupLaunch();
-  setupCounter();
+  setupServerStatus();
+  renderNews();
 
-  // Reconnexion silencieuse (ne doit jamais casser l'init en cas d'échec).
-  let profile = null;
   try {
-    profile = await window.api.authSilent();
-  } catch (e) {
-    appendLog("auth silencieuse: " + (e.message || e));
-  }
+    const v = await window.api.appVersion();
+    $("#app-version").textContent = "Version " + v;
+  } catch {}
+
+  let profile = null;
+  try { profile = await window.api.authSilent(); }
+  catch (e) { appendLog("auth silencieuse: " + (e.message || e)); }
   renderAccount(profile);
   if (profile) setStatus("Reconnecté en tant que " + profile.name);
+
+  hideSplash(startedAt);
 }
 
 init();

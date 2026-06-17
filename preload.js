@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld("api", {
   getConfig: () => ipcRenderer.invoke("config:get"),
   reloadTheme: () => ipcRenderer.invoke("theme:reload"),
   getCounter: () => ipcRenderer.invoke("counter:get"),
+  getServerStatus: () => ipcRenderer.invoke("server:status"),
+  getNews: () => ipcRenderer.invoke("news:get"),
+  getStats: () => ipcRenderer.invoke("stats:get"),
+  appVersion: () => ipcRenderer.invoke("app:version"),
 
   // Réglages
   getSettings: () => ipcRenderer.invoke("settings:get"),
@@ -24,6 +28,9 @@ contextBridge.exposeInMainWorld("api", {
   pickFile: (filters) => ipcRenderer.invoke("dialog:pickFile", filters),
   openExternal: (url) => ipcRenderer.invoke("shell:openExternal", url),
   openPath: (p) => ipcRenderer.invoke("shell:openPath", p),
+  openLauncherDir: () => ipcRenderer.invoke("app:openLauncherDir"),
+  openInstanceDir: () => ipcRenderer.invoke("app:openInstanceDir"),
+  installUpdate: () => ipcRenderer.invoke("update:install"),
 
   // Auth
   authSilent: () => ipcRenderer.invoke("auth:silent"),
