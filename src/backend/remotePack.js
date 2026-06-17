@@ -130,9 +130,14 @@ async function sync(gameDir, remoteCfg, emit) {
 
   const inDirs = (rel, dirs) => dirs.some((d) => rel === d || rel.startsWith(d + "/"));
 
-  // Cibles : tout le miroir + (si nouvelle version) les dossiers copyOnUpdate.
+  // Cibles : le miroir + l'installateur Forge (TOUJOURS, pour qu'il soit
+  // récupérable même si supprimé/en quarantaine) + (si nouvelle version) le
+  // reste des dossiers copyOnUpdate. La vérif par taille évite tout re-DL inutile.
   const targets = files.filter(
-    (f) => inDirs(f.path, mirror) || (isUpdate && inDirs(f.path, copyOnUpdate))
+    (f) =>
+      inDirs(f.path, mirror) ||
+      inDirs(f.path, ["forge"]) ||
+      (isUpdate && inDirs(f.path, copyOnUpdate))
   );
 
   await fsp.mkdir(gameDir, { recursive: true });

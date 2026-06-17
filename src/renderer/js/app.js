@@ -307,6 +307,9 @@ function setupLaunch() {
         break;
       case "error":
         setStatus("Erreur : " + payload);
+        // Déplie les logs pour que le joueur voie le détail de l'échec.
+        $("#log").classList.remove("hidden");
+        $("#progress").classList.add("hidden");
         launching = false;
         updatePlayButton();
         break;

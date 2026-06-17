@@ -2,6 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const { Client } = require("minecraft-launcher-core");
 const settingsStore = require("./settings");
 const packManager = require("./packManager");
@@ -9,42 +10,106 @@ const remotePack = require("./remotePack");
 const endpoint = require("./endpoint");
 const paths = require("./paths");
 
-/**
- * Sous Windows, lance le jeu avec javaw.exe (Java "fenêtré", SANS console noire)
- * plutôt que java.exe (qui ouvre une fenêtre d'invite de commandes).
- * @returns {string|undefined} chemin/commande Java à passer à MCLC
- */
-function resolveJavaExecutable(userJavaPath) {
-  const set = (userJavaPath || "").trim();
+const ADOPTIUM_URL = "https://adoptium.net/temurin/releases/?version=17";
 
-  if (process.platform !== "win32") {
-    return set || undefined; // Linux/macOS : pas de console parasite
+/** Numéro de version majeur d'un exécutable Java (0 si introuvable/illisible). */
+function javaMajorVersion(exe) {
+  try {
+    // `java -version` écrit sur stderr. (javaw n'écrit rien -> on sonde via java.)
+    const r = spawnSync(exe, ["-version"], { timeout: 8000, encoding: "utf8", windowsHide: true });
+    if (r.error) return 0;
+    const text = (r.stdout || "") + (r.stderr || "");
+    const m = text.match(/version "(\d+)(?:\.(\d+))?/);
+    if (!m) return 0;
+    let major = parseInt(m[1], 10);
+    if (major === 1 && m[2]) major = parseInt(m[2], 10); // 1.8 -> 8
+    return major || 0;
+  } catch {
+    return 0;
   }
+}
 
-  // 1) Chemin renseigné par l'utilisateur -> convertir vers javaw.exe.
+/** Pour SONDER la version, utilise java.exe (console) plutôt que javaw.exe (muet). */
+function probeExe(javaw) {
+  if (process.platform !== "win32") return javaw;
+  if (javaw === "javaw.exe" || javaw === "javaw") return "java";
+  if (/javaw\.exe$/i.test(javaw)) {
+    const j = javaw.replace(/javaw\.exe$/i, "java.exe");
+    return fs.existsSync(j) ? j : javaw;
+  }
+  return javaw;
+}
+
+/** Liste ordonnée des candidats javaw.exe (Windows) / java (autres). */
+function javaCandidates(userPath) {
+  const win = process.platform === "win32";
+  const exe = win ? "javaw.exe" : "java";
+  const out = [];
+  const add = (p) => p && out.push(p);
+
+  const set = (userPath || "").trim();
   if (set) {
     try {
-      if (fs.statSync(set).isDirectory()) {
-        for (const c of [path.join(set, "bin", "javaw.exe"), path.join(set, "javaw.exe")]) {
-          if (fs.existsSync(c)) return c;
-        }
-      }
-    } catch {}
-    if (/java\.exe$/i.test(set)) {
-      const w = set.replace(/java\.exe$/i, "javaw.exe");
-      if (fs.existsSync(w)) return w;
+      if (fs.statSync(set).isDirectory()) add(path.join(set, "bin", exe));
+      else add(win ? set.replace(/java\.exe$/i, "javaw.exe") : set);
+    } catch {
+      add(set);
     }
-    return set; // déjà javaw, ou commande nue
   }
+  if (process.env.JAVA_HOME) add(path.join(process.env.JAVA_HOME, "bin", exe));
 
-  // 2) Sinon, via JAVA_HOME si disponible.
-  if (process.env.JAVA_HOME) {
-    const c = path.join(process.env.JAVA_HOME, "bin", "javaw.exe");
-    if (fs.existsSync(c)) return c;
+  if (win) {
+    const roots = [
+      "C:\\Program Files\\Eclipse Adoptium",
+      "C:\\Program Files\\Eclipse Foundation",
+      "C:\\Program Files\\Java",
+      "C:\\Program Files\\Microsoft",
+      "C:\\Program Files\\Zulu",
+      "C:\\Program Files\\Amazon Corretto",
+      "C:\\Program Files\\BellSoft",
+      "C:\\Program Files\\Semeru",
+    ];
+    for (const root of roots) {
+      let dirs = [];
+      try {
+        dirs = fs.readdirSync(root);
+      } catch {}
+      for (const d of dirs) add(path.join(root, d, "bin", "javaw.exe"));
+    }
   }
+  add(exe); // PATH en dernier recours
+  return [...new Set(out)];
+}
 
-  // 3) Repli : "javaw" depuis le PATH (présent à côté de java.exe).
-  return "javaw";
+/**
+ * Trouve un Java 17+ utilisable et renvoie son chemin (javaw.exe sous Windows).
+ * @throws Error explicite (avec lien de téléchargement) si aucun Java 17+.
+ */
+function findJava(userPath) {
+  let oldest = 0;
+  for (const cand of javaCandidates(userPath)) {
+    const v = javaMajorVersion(probeExe(cand));
+    if (v >= 17) return cand;
+    if (v > oldest) oldest = v;
+  }
+  if (oldest > 0) {
+    throw new Error(
+      `Java ${oldest} détecté, mais Forge 1.20.1 nécessite Java 17 ou plus récent. ` +
+        `Installe Java 17 (Temurin) : ${ADOPTIUM_URL} — ou renseigne le chemin de javaw.exe dans Paramètres.`
+    );
+  }
+  throw new Error(
+    `Java introuvable. Installe Java 17 (Temurin) : ${ADOPTIUM_URL}, ` +
+      `puis relance — ou renseigne son chemin dans Paramètres.`
+  );
+}
+
+/** Normalise les événements de progression MCLC (download-status n'a pas 'task'). */
+function normProgress(p) {
+  if (p && p.task === undefined && p.current !== undefined) {
+    return { type: p.type, task: p.current, total: p.total };
+  }
+  return p;
 }
 
 /**
@@ -59,6 +124,11 @@ async function launchGame(token, config, emit, options = {}) {
   const settings = settingsStore.load();
   const gameDir =
     settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
+
+  // 0) Vérifie Java 17+ AVANT tout (sinon MCLC échoue sans message clair).
+  emit({ type: "status", payload: "Vérification de Java…" });
+  const javaExe = findJava(settings.javaPath); // throw explicite si absent/trop vieux
+  emit({ type: "log", payload: "Java 17+ : " + javaExe });
 
   // 1) Synchronise le modpack. Distant prioritaire ; local en secours.
   const remoteCfg = config.remote || {};
@@ -111,6 +181,7 @@ async function launchGame(token, config, emit, options = {}) {
     root: gameDir,
     version: { number: mc.version || "1.20.1", type: "release" },
     memory: { max: `${ramMax}M`, min: `${ramMin}M` },
+    javaPath: javaExe,
     window: {
       width: settings.width,
       height: settings.height,
@@ -120,9 +191,6 @@ async function launchGame(token, config, emit, options = {}) {
   };
 
   if (forgeInstaller) opts.forge = forgeInstaller;
-  // javaw.exe sous Windows -> pas de fenêtre d'invite de commandes au lancement.
-  const javaExe = resolveJavaExecutable(settings.javaPath);
-  if (javaExe) opts.javaPath = javaExe;
   if (jvmArgs.length) opts.customArgs = jvmArgs;
 
   // Connexion directe au serveur (Minecraft 1.20+ : --quickPlayMultiplayer).
@@ -135,22 +203,35 @@ async function launchGame(token, config, emit, options = {}) {
 
   // 4) Lance et relaie les événements.
   const launcher = new Client();
+  let lastDebug = "";
 
-  launcher.on("debug", (m) => emit({ type: "log", payload: String(m) }));
+  launcher.on("debug", (m) => {
+    const s = String(m);
+    if (/Failed to start|Couldn't start|Error|Exception|not found/i.test(s)) lastDebug = s;
+    emit({ type: "log", payload: s });
+  });
   launcher.on("data", (m) => emit({ type: "log", payload: String(m) }));
-  launcher.on("progress", (p) => emit({ type: "progress", payload: p }));
-  launcher.on("download-status", (p) => emit({ type: "progress", payload: p }));
+  launcher.on("progress", (p) => emit({ type: "progress", payload: normProgress(p) }));
+  launcher.on("download-status", (p) => emit({ type: "progress", payload: normProgress(p) }));
   launcher.on("arguments", () => emit({ type: "status", payload: "Démarrage du jeu…" }));
   launcher.on("close", (code) => emit({ type: "close", payload: code }));
 
   emit({ type: "status", payload: "Préparation de Minecraft / Forge…" });
 
-  // MCLC.launch() ne rejette jamais : il renvoie le process enfant, ou null en échec.
+  // MCLC.launch() ne rejette jamais : il renvoie le process enfant, ou null en échec
+  // (en n'émettant la vraie cause qu'en 'debug' -> capturée dans lastDebug).
   const child = await launcher.launch(opts);
   if (!child) {
     throw new Error(
-      "Échec du démarrage du jeu. Vérifie que Java 17+ est installé " +
-        "(ou renseigne son chemin dans Paramètres), puis consulte les logs."
+      "Échec du démarrage du jeu" +
+        (lastDebug ? " — détail : " + lastDebug : ". Consulte les logs ci-dessous.")
+    );
+  }
+
+  // Échec de spawn tardif (binaire Java injoignable) -> remonté au renderer.
+  if (typeof child.on === "function") {
+    child.on("error", (e) =>
+      emit({ type: "error", payload: "Échec du processus Java : " + (e && e.message ? e.message : e) })
     );
   }
 

@@ -44,7 +44,18 @@ function createWindow() {
   mainWindow.on("closed", () => (mainWindow = null));
 }
 
+let minimizeTimer = null;
+
 function send(type, payload) {
+  // Si le jeu se ferme/échoue, on annule la minimisation programmée (ne pas
+  // cacher le launcher alors qu'un échec vient de survenir).
+  if (type === "error" || type === "close") {
+    if (minimizeTimer) {
+      clearTimeout(minimizeTimer);
+      minimizeTimer = null;
+    }
+    if (type === "error") console.error("[launch]", payload);
+  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send("launch-event", { type, payload });
   }
@@ -176,7 +187,11 @@ ipcMain.handle("game:launch", async (_e, options = {}) => {
     await launchGame(currentToken, config, ({ type, payload }) => send(type, payload), options);
     if (!settingsStore.load().keepLauncherOpen) {
       // Laisse le temps au jeu de démarrer avant de réduire le launcher.
-      setTimeout(() => mainWindow && mainWindow.minimize(), 4000);
+      // Annulé automatiquement (cf. send) si un 'error'/'close' survient avant.
+      minimizeTimer = setTimeout(() => {
+        minimizeTimer = null;
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+      }, 4000);
     }
     return { ok: true };
   } catch (e) {

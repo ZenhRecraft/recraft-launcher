@@ -21,7 +21,9 @@ const isDev = !app.isPackaged;
 // qui n'existe pas quand asar est activé -> config & thème introuvables.)
 const appRoot = isDev ? path.join(__dirname, "..", "..") : app.getAppPath();
 
-// Le pack est livré en "extraResources" en prod, à la racine du projet en dev.
+// En dev : le pack complet (racine du projet). En prod : seul pack/forge est
+// embarqué via extraResources (repli hors-ligne) ; les mods/config viennent du
+// serveur distant. packDir pointe donc vers resourcesPath/pack en prod.
 const packDir = isDev
   ? path.join(__dirname, "..", "..", "pack")
   : path.join(process.resourcesPath, "pack");

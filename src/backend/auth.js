@@ -60,6 +60,8 @@ function friendlyAuthError(e) {
     msg = "Compte enfant : il doit être rattaché à une famille Microsoft.";
   else if (code === "error.auth.minecraft.login")
     msg = "Échec de l'authentification Minecraft (jeton refusé) — problème technique, pas la possession du jeu.";
+  else if (code === "error.auth.minecraft.profile" || code === "error.auth.minecraft.entitlements")
+    msg = "Impossible de récupérer le profil Minecraft — réessaie (service Mojang peut-être indisponible), ou vérifie que ce compte possède bien Minecraft Java.";
   else if (code.startsWith("error.auth.minecraft"))
     msg = "Ce compte ne possède pas Minecraft : Java Edition (ou ce n'est pas le bon compte).";
   else if (code.startsWith("error.gui"))
