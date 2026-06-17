@@ -53,20 +53,29 @@ C'est terminé. Vous n'aurez plus jamais à refaire ces étapes.
    git push origin v1.1.1
    ```
 
-4. **GitHub Actions** compile automatiquement Windows / Linux / macOS et publie
-   une **Release brouillon** sur `recraft-launcher-releases`, avec les fichiers
-   d'installation **et** les métadonnées d'auto-update
+4. **GitHub Actions** compile automatiquement Windows / Linux / macOS et
+   **publie directement** la Release sur `recraft-launcher-releases`, avec les
+   fichiers d'installation **et** les métadonnées d'auto-update
    (`latest.yml`, `latest-linux.yml`, `latest-mac.yml`).
 
-5. Allez sur le dépôt **`recraft-launcher-releases`** → onglet *Releases* →
-   ouvrez le brouillon `v1.1.1` → cliquez **« Publish release »**.
+   ➡️ Aucune action manuelle : dès que le build réussit, **tous les joueurs
+   reçoivent la mise à jour** automatiquement au prochain lancement du launcher.
+   (Publication automatique grâce à `"releaseType": "release"` dans `package.json`.)
 
-   ➡️ Dès qu'elle est publiée, **tous les joueurs reçoivent la mise à jour**
-   automatiquement au prochain lancement du launcher.
+> ⚠️ **À retenir** (déjà réglé, pour info) :
+> - Le dépôt de releases ne doit **pas** être vide : il a été initialisé avec un
+>   README. Ne le supprimez pas.
+> - Le secret `GH_RELEASE_TOKEN` doit exister **avant** de pousser le tag, sinon
+>   le build échoue avec « GitHub Personal Access Token is not set ». Si ça arrive :
+>   ajoutez le secret puis relancez le build (Actions → la run échouée → *Re-run all jobs*).
 
-> 💡 Pour le **tout premier** lien à donner aux joueurs, prenez le `.exe`
-> (et `.AppImage` / `.dmg`) dans cette release. Les fois suivantes, la mise à
-> jour est automatique.
+> 💡 **Premiers joueurs / changement de version majeure** : l'auto-update ne
+> fonctionne que pour les joueurs ayant **déjà** une version ≥ 1.1.0. Les joueurs
+> encore en 1.0.x doivent télécharger le nouveau `.exe` **une dernière fois** à la
+> main. Ensuite, toutes les MAJ sont automatiques.
+
+5. Vérifiez (optionnel) sur **`recraft-launcher-releases` → Releases** que la
+   version apparaît bien comme *Latest*.
 
 ---
 

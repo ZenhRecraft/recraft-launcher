@@ -45,7 +45,8 @@
       {
         "provider": "github",
         "owner": "ZenhRecraft",
-        "repo": "recraft-launcher-releases"
+        "repo": "recraft-launcher-releases",
+        "releaseType": "release"
       }
     ],
     "win": {
