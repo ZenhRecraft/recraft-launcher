@@ -8,9 +8,8 @@ const settingsStore = require("./settings");
 const packManager = require("./packManager");
 const remotePack = require("./remotePack");
 const endpoint = require("./endpoint");
+const javaManager = require("./javaManager");
 const paths = require("./paths");
-
-const ADOPTIUM_URL = "https://adoptium.net/temurin/releases/?version=17";
 
 /** Numéro de version majeur d'un exécutable Java (0 si introuvable/illisible). */
 function javaMajorVersion(exe) {
@@ -81,27 +80,12 @@ function javaCandidates(userPath) {
   return [...new Set(out)];
 }
 
-/**
- * Trouve un Java 17+ utilisable et renvoie son chemin (javaw.exe sous Windows).
- * @throws Error explicite (avec lien de téléchargement) si aucun Java 17+.
- */
-function findJava(userPath) {
-  let oldest = 0;
+/** Trouve un Java 17+ SYSTÈME utilisable, ou null (on téléchargera alors un Java géré). */
+function findSystemJava17(userPath) {
   for (const cand of javaCandidates(userPath)) {
-    const v = javaMajorVersion(probeExe(cand));
-    if (v >= 17) return cand;
-    if (v > oldest) oldest = v;
+    if (javaMajorVersion(probeExe(cand)) >= 17) return cand;
   }
-  if (oldest > 0) {
-    throw new Error(
-      `Java ${oldest} détecté, mais Forge 1.20.1 nécessite Java 17 ou plus récent. ` +
-        `Installe Java 17 (Temurin) : ${ADOPTIUM_URL} — ou renseigne le chemin de javaw.exe dans Paramètres.`
-    );
-  }
-  throw new Error(
-    `Java introuvable. Installe Java 17 (Temurin) : ${ADOPTIUM_URL}, ` +
-      `puis relance — ou renseigne son chemin dans Paramètres.`
-  );
+  return null;
 }
 
 /** Normalise les événements de progression MCLC (download-status n'a pas 'task'). */
@@ -125,10 +109,15 @@ async function launchGame(token, config, emit, options = {}) {
   const gameDir =
     settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
 
-  // 0) Vérifie Java 17+ AVANT tout (sinon MCLC échoue sans message clair).
+  // 0) Java 17+ : on cherche un Java système ; sinon on télécharge un Java géré
+  //    (une seule fois) pour ne dépendre d'aucune install côté joueur.
   emit({ type: "status", payload: "Vérification de Java…" });
-  const javaExe = findJava(settings.javaPath); // throw explicite si absent/trop vieux
-  emit({ type: "log", payload: "Java 17+ : " + javaExe });
+  let javaExe = findSystemJava17(settings.javaPath);
+  if (!javaExe) {
+    emit({ type: "log", payload: "Aucun Java 17 système — utilisation du Java géré par le launcher." });
+    javaExe = await javaManager.ensureJava17(emit);
+  }
+  emit({ type: "log", payload: "Java 17 : " + javaExe });
 
   // 1) Synchronise le modpack. Distant prioritaire ; local en secours.
   const remoteCfg = config.remote || {};
