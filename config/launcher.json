@@ -59,7 +59,7 @@
 
   "auth": {
     "_comment": "Pour une connexion dans le navigateur (recommandé) : app Azure (compte perso) avec redirection http://localhost. Laisse vide pour l'ancienne fenêtre intégrée.",
-    "clientId": ""
+    "clientId": "00000000-0000-0000-0000-000000000000"
   },
 
   "remote": {
