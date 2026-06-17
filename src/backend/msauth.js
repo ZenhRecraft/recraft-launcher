@@ -1,37 +1,28 @@
 "use strict";
 
 /**
- * Authentification Microsoft → Minecraft MODERNE (OAuth 2.0 v2 + PKCE), via le
- * NAVIGATEUR SYSTÈME et une app Azure (client public).
+ * Authentification Microsoft → Minecraft via le flux "DEVICE CODE".
  *
- * Pourquoi ce module ? msmc utilise les anciens endpoints login.live.com, qui
- * ne fonctionnent pas avec une app Azure custom (Minecraft refuse le jeton à
- * l'étape login_with_xbox). On réimplémente donc le flux avec les endpoints
- * v2.0 (login.microsoftonline.com), exactement comme les launchers de référence
- * (Prism, etc.), ce qui débloque la connexion navigateur sans fenêtre intégrée.
+ * Pourquoi ce flux ?
+ *  - PAS de fenêtre intégrée -> évite le blocage Microsoft « Bad user credential ».
+ *  - Utilise le client Minecraft DE CONFIANCE (00000000402b5328), seul accepté
+ *    par login_with_xbox (une app Azure custom donne un HTTP 403). Pas besoin
+ *    d'app Azure.
+ *  - L'utilisateur entre un code court sur microsoft.com/link dans SON navigateur.
  *
- * Chaîne : code OAuth (navigateur+loopback) → jeton MS → Xbox Live → XSTS →
- * login Minecraft → profil. Renvoie un token avec .mclc()/.save() compatible
- * avec le reste du launcher (minecraft-launcher-core).
+ * Chaîne : device code -> jeton MS -> Xbox Live -> XSTS -> login Minecraft ->
+ * profil. Renvoie un token avec .mclc() (pour minecraft-launcher-core) et
+ * .save() (refresh token).
  */
 
-const http = require("http");
 const crypto = require("crypto");
-const { shell } = require("electron");
 
-const AUTH_BASE = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
+const CLIENT_ID = "00000000402b5328"; // client Minecraft de confiance (login_with_xbox OK)
 const SCOPE = "XboxLive.signin offline_access";
-const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+const CONNECT_URL = "https://login.live.com/oauth20_connect.srf";
+const TOKEN_URL = "https://login.live.com/oauth20_token.srf";
 
-function b64url(buf) {
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function makePkce() {
-  const verifier = b64url(crypto.randomBytes(32));
-  const challenge = b64url(crypto.createHash("sha256").update(verifier).digest());
-  return { verifier, challenge };
-}
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function postForm(url, params) {
   const res = await fetch(url, {
@@ -40,10 +31,7 @@ async function postForm(url, params) {
     body: new URLSearchParams(params).toString(),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error("Microsoft : " + (json.error_description || json.error || "HTTP " + res.status));
-  }
-  return json;
+  return { ok: res.ok, status: res.status, json };
 }
 
 async function postJson(url, obj) {
@@ -54,74 +42,6 @@ async function postJson(url, obj) {
   });
   const json = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, json };
-}
-
-/* ----------------------- OAuth navigateur + loopback ----------------------- */
-function donePage(ok, detail) {
-  const msg = ok
-    ? "Connexion réussie ! Tu peux fermer cet onglet et revenir au launcher."
-    : "Échec de connexion : " + (detail || "inconnu");
-  return (
-    "<!doctype html><html><head><meta charset='utf-8'><title>RE:CRAFT</title></head>" +
-    "<body style='font-family:Segoe UI,sans-serif;background:#100a18;color:#ece7f3;text-align:center;padding-top:64px'>" +
-    "<h1 style='color:#b026ff'>RE:CRAFT</h1><p style='font-size:18px'>" + msg + "</p></body></html>"
-  );
-}
-
-/** Ouvre la connexion Microsoft dans le navigateur et récupère le code OAuth. */
-function getAuthCode(clientId, onBrowserOpened) {
-  const { verifier, challenge } = makePkce();
-  return new Promise((resolve, reject) => {
-    let redirect = "";
-    let settled = false;
-    const finish = (fn) => {
-      if (settled) return;
-      settled = true;
-      try { server.close(); } catch {}
-      clearTimeout(timer);
-      fn();
-    };
-
-    const server = http.createServer((req, res) => {
-      const u = new URL(req.url, redirect || "http://localhost");
-      const code = u.searchParams.get("code");
-      const err = u.searchParams.get("error_description") || u.searchParams.get("error");
-      if (!code && !err) {
-        res.writeHead(204).end();
-        return;
-      }
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(donePage(!!code, err));
-      if (code) finish(() => resolve({ code, verifier, redirect }));
-      else finish(() => reject(new Error("Connexion Microsoft refusée : " + (err || "inconnu"))));
-    });
-
-    server.on("error", (e) => finish(() => reject(e)));
-
-    const timer = setTimeout(
-      () => finish(() => reject(new Error("Délai de connexion dépassé (5 min). Réessaie."))),
-      LOGIN_TIMEOUT_MS
-    );
-
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      redirect = "http://localhost:" + port;
-      const url =
-        AUTH_BASE +
-        "/authorize?" +
-        new URLSearchParams({
-          client_id: clientId,
-          response_type: "code",
-          redirect_uri: redirect,
-          scope: SCOPE,
-          code_challenge: challenge,
-          code_challenge_method: "S256",
-          prompt: "select_account",
-        }).toString();
-      shell.openExternal(url);
-      if (typeof onBrowserOpened === "function") onBrowserOpened(url);
-    });
-  });
 }
 
 /* --------------------- Xbox Live → XSTS → Minecraft ------------------------ */
@@ -145,8 +65,7 @@ async function xsts(xblToken) {
     const xerr = json && json.XErr;
     if (xerr === 2148916233)
       throw new Error("Aucun profil Xbox sur ce compte Microsoft. Crée-en un sur xbox.com, puis réessaie.");
-    if (xerr === 2148916235)
-      throw new Error("Xbox Live n'est pas disponible dans le pays de ce compte.");
+    if (xerr === 2148916235) throw new Error("Xbox Live n'est pas disponible dans le pays de ce compte.");
     if (xerr === 2148916238 || xerr === 2148916236 || xerr === 2148916237)
       throw new Error("Compte enfant : il doit être rattaché à une famille Microsoft (contrôle parental).");
     throw new Error("Xbox (XSTS) a refusé la connexion (HTTP " + status + (xerr ? ", XErr " + xerr : "") + ").");
@@ -170,23 +89,19 @@ async function minecraftProfile(mcToken) {
   if (res.status === 404 || res.status === 401) {
     throw new Error("Ce compte ne possède pas Minecraft : Java Edition (ou ce n'est pas le bon compte).");
   }
-  if (!res.ok) {
-    throw new Error("Impossible de récupérer le profil Minecraft (HTTP " + res.status + "). Réessaie.");
-  }
+  if (!res.ok) throw new Error("Impossible de récupérer le profil Minecraft (HTTP " + res.status + "). Réessaie.");
   return res.json();
 }
 
 function parseXuid(mcToken) {
   try {
     const part = mcToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(Buffer.from(part, "base64").toString("utf8"));
-    return payload.xuid || "";
+    return JSON.parse(Buffer.from(part, "base64").toString("utf8")).xuid || "";
   } catch {
     return "";
   }
 }
 
-/** Construit un token compatible launcher (.mclc() pour MCLC, .save() pour le refresh). */
 function buildToken(mcToken, profile, refresh) {
   const uuid = profile.id;
   const name = profile.name;
@@ -209,7 +124,6 @@ function buildToken(mcToken, profile, refresh) {
   };
 }
 
-/** Jeton MS (v2.0) -> chaîne Xbox/Minecraft -> token launcher. */
 async function msTokenToMinecraft(ms) {
   const xbl = await xboxLive(ms.access_token);
   const x = await xsts(xbl);
@@ -218,30 +132,67 @@ async function msTokenToMinecraft(ms) {
   return buildToken(mcToken, profile, ms.refresh_token);
 }
 
-/* ------------------------------- API publique ------------------------------ */
-/** Connexion interactive (navigateur). @returns token launcher */
-async function login(clientId, onBrowserOpened) {
-  const { code, verifier, redirect } = await getAuthCode(clientId, onBrowserOpened);
-  const ms = await postForm(AUTH_BASE + "/token", {
-    client_id: clientId,
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirect,
-    code_verifier: verifier,
+/* ------------------------------ Device code -------------------------------- */
+/**
+ * Connexion interactive (device code).
+ * @param {(info:{userCode:string,url:string})=>void} onCode  appelé pour afficher le code
+ * @returns token launcher
+ */
+async function deviceLogin(onCode) {
+  const start = await postForm(CONNECT_URL, {
+    client_id: CLIENT_ID,
     scope: SCOPE,
+    response_type: "device_code",
   });
-  return msTokenToMinecraft(ms);
+  if (!start.ok || !start.json.device_code) {
+    throw new Error("Impossible de démarrer la connexion Microsoft (HTTP " + start.status + ").");
+  }
+  const { device_code, user_code, verification_uri, interval, expires_in } = start.json;
+  if (typeof onCode === "function") {
+    onCode({ userCode: user_code, url: verification_uri || "https://www.microsoft.com/link" });
+  }
+
+  let waitMs = (interval || 5) * 1000;
+  const deadline = Date.now() + (expires_in || 900) * 1000;
+
+  while (Date.now() < deadline) {
+    await delay(waitMs);
+    const { ok, json } = await postForm(TOKEN_URL, {
+      client_id: CLIENT_ID,
+      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      device_code,
+    });
+    if (ok && json.access_token) return msTokenToMinecraft(json);
+
+    switch (json.error) {
+      case "authorization_pending":
+        break;
+      case "slow_down":
+        waitMs += 5000;
+        break;
+      case "authorization_declined":
+        throw new Error("Connexion refusée dans le navigateur.");
+      case "expired_token":
+        throw new Error("Code expiré. Relance la connexion.");
+      case "bad_verification_code":
+        break;
+      default:
+        throw new Error("Microsoft : " + (json.error_description || json.error || "erreur de connexion"));
+    }
+  }
+  throw new Error("Délai de connexion dépassé. Réessaie.");
 }
 
-/** Reconnexion via refresh token (sans interaction). @returns token launcher */
-async function refresh(clientId, refreshToken) {
-  const ms = await postForm(AUTH_BASE + "/token", {
-    client_id: clientId,
+/** Reconnexion via refresh token (sans interaction). */
+async function refresh(refreshToken) {
+  const { ok, json } = await postForm(TOKEN_URL, {
+    client_id: CLIENT_ID,
     grant_type: "refresh_token",
     refresh_token: refreshToken,
     scope: SCOPE,
   });
-  return msTokenToMinecraft(ms);
+  if (!ok || !json.access_token) throw new Error("Refresh Microsoft échoué.");
+  return msTokenToMinecraft(json);
 }
 
-module.exports = { login, refresh };
+module.exports = { deviceLogin, refresh };

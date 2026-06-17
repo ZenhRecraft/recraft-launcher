@@ -166,9 +166,11 @@ ipcMain.handle("auth:silent", async () => {
 });
 
 ipcMain.handle("auth:login", async () => {
-  const res = await auth.login(() =>
-    send("status", "Une page de connexion Microsoft s'est ouverte dans ton navigateur — connecte-toi là-bas, puis reviens.")
-  );
+  const res = await auth.login((info) => {
+    // Ouvre microsoft.com/link et transmet le code à afficher au joueur.
+    if (info && info.url) shell.openExternal(info.url);
+    send("device-code", info);
+  });
   currentToken = res.token;
   return res.profile;
 });

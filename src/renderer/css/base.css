@@ -249,4 +249,31 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   font-family: "Consolas", monospace; color: #9fd3a0; white-space: pre-wrap; }
 .log.hidden { display: none; }
 
+/* ----- Overlay de connexion (device code) ----- */
+.device-box {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 5, 14, .72); backdrop-filter: blur(5px);
+}
+.device-box.hidden { display: none; }
+.device-card {
+  background: var(--panel-2); border: 1px solid var(--accent);
+  border-radius: var(--radius); padding: 26px 32px; max-width: 460px; text-align: center;
+  box-shadow: 0 12px 44px rgba(0, 0, 0, .5);
+}
+.device-card h2 {
+  font-family: var(--font-title); font-size: 15px; color: var(--text);
+  margin-bottom: 14px; text-shadow: 2px 2px 0 var(--accent-deep);
+}
+.device-card p { color: var(--text-dim); font-size: 13px; margin: 8px 0; line-height: 1.5; }
+.device-code {
+  font-family: var(--font-title); font-size: 24px; letter-spacing: 4px; color: var(--accent-2);
+  background: rgba(0, 0, 0, .35); border: 1px dashed var(--accent); border-radius: 8px;
+  padding: 14px; margin: 12px 0; user-select: all;
+}
+.device-card a { color: var(--accent-2); text-decoration: none; }
+.device-card a:hover { text-decoration: underline; }
+.device-wait { color: var(--text); }
+.device-card .btn { margin: 6px 4px; }
+
 .hidden { display: none; }

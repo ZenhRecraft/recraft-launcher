@@ -23,6 +23,22 @@
     <div class="bg" id="bg"></div>
     <div class="bg-overlay"></div>
 
+    <!-- Overlay de connexion Microsoft (device code) -->
+    <div class="device-box hidden" id="device-box">
+      <div class="device-card">
+        <h2>Connexion Microsoft</h2>
+        <p>Une page s'est ouverte dans ton navigateur. Saisis-y ce code :</p>
+        <div class="device-code" id="device-code">--------</div>
+        <button class="btn" id="device-copy">Copier le code</button>
+        <p class="device-hint">
+          Page : <a href="#" id="device-link">microsoft.com/link</a><br />
+          Connecte-toi avec le compte qui possède Minecraft Java, puis reviens ici.
+        </p>
+        <p class="device-wait" id="device-wait">⏳ En attente de la connexion…</p>
+        <button class="btn ghost" id="device-cancel">Annuler</button>
+      </div>
+    </div>
+
     <!-- Compte + compteur (haut droite) -->
     <div class="topright">
       <div class="online-counter hidden" id="online-counter"></div>

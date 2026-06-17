@@ -181,6 +181,8 @@ function setupSkin(img, uuid) {
 }
 
 function renderAccount(profile) {
+  const box = $("#device-box");
+  if (box) box.classList.add("hidden"); // connexion terminée -> on masque l'overlay
   const el = $("#account");
   if (profile) {
     connected = true;
@@ -241,12 +243,14 @@ function setupCounter() {
 }
 
 async function doLogin() {
-  setStatus("Ouverture de la connexion Microsoft dans le navigateur…");
+  setStatus("Connexion Microsoft en cours…");
   try {
     const profile = await window.api.authLogin();
     renderAccount(profile);
     setStatus("Connecté en tant que " + profile.name);
   } catch (e) {
+    const box = $("#device-box");
+    if (box) box.classList.add("hidden");
     const msg = (e.message || String(e)).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
     setStatus("Échec de connexion : " + msg);
   }
@@ -283,6 +287,26 @@ function setupLaunch() {
   window.api.onLaunchEvent(({ type, payload }) => {
     switch (type) {
       case "status": setStatus(payload); break;
+      case "device-code": {
+        const info = payload || {};
+        $("#device-code").textContent = info.userCode || "--------";
+        const link = $("#device-link");
+        if (link) link.onclick = (e) => { e.preventDefault(); if (info.url) window.api.openExternal(info.url); };
+        const copy = $("#device-copy");
+        if (copy) copy.onclick = () => {
+          if (navigator.clipboard && info.userCode) navigator.clipboard.writeText(info.userCode);
+          copy.textContent = "Copié ✓";
+          setTimeout(() => (copy.textContent = "Copier le code"), 1500);
+        };
+        const cancel = $("#device-cancel");
+        if (cancel) cancel.onclick = () => {
+          $("#device-box").classList.add("hidden");
+          setStatus("Connexion annulée.");
+        };
+        $("#device-box").classList.remove("hidden");
+        setStatus("Connexion : saisis le code " + (info.userCode || "") + " sur microsoft.com/link.");
+        break;
+      }
       case "log": appendLog(payload); break;
       case "progress": {
         const p = payload || {};
