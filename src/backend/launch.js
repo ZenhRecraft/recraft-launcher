@@ -10,6 +10,7 @@ const remotePack = require("./remotePack");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
 const serverList = require("./serverList");
+const configStore = require("./config");
 const paths = require("./paths");
 
 /** Numéro de version majeur d'un exécutable Java (0 si introuvable/illisible). */
@@ -145,17 +146,18 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "log", payload: `Modpack local v${local.packVersion}` });
   }
 
-  // 1bis) Pré-ajoute le serveur RE:CRAFT à la liste multijoueur (une seule fois,
-  // sans écraser les serveurs déjà ajoutés par le joueur).
+  // 1bis) Pré-inscrit les serveurs RE:CRAFT à la liste multijoueur (en tête, dans
+  // l'ordre), sans écraser ceux du joueur. Idempotent -> rejoué à chaque lancement.
   try {
-    const addr = config.server && config.server.address ? config.server.address.trim() : "";
-    if (!settings.defaultServerAdded && addr) {
-      const r = serverList.ensureServer(gameDir, { name: config.serverName || "RE:CRAFT", ip: addr });
-      if (r.added) emit({ type: "log", payload: `Serveur ajouté au multijoueur : ${addr}` });
-      if (r.added || r.reason === "already-present") settingsStore.save({ defaultServerAdded: true });
+    const servers = configStore.serversOf(config);
+    if (servers.length) {
+      const r = serverList.ensureServers(gameDir, servers);
+      if (r.changed) {
+        emit({ type: "log", payload: `Serveurs multijoueur à jour : ${servers.map((s) => s.address).join(", ")}` });
+      }
     }
   } catch (e) {
-    emit({ type: "log", payload: "Ajout du serveur multijoueur ignoré : " + (e.message || e) });
+    emit({ type: "log", payload: "Inscription des serveurs multijoueur ignorée : " + (e.message || e) });
   }
 
   // 2) Résout l'installateur Forge (instance d'abord, pack embarqué ensuite).
@@ -196,12 +198,17 @@ async function launchGame(token, config, emit, options = {}) {
   if (forgeInstaller) opts.forge = forgeInstaller;
   if (jvmArgs.length) opts.customArgs = jvmArgs;
 
-  // Connexion directe au serveur (Minecraft 1.20+ : --quickPlayMultiplayer).
-  const serverAddr =
-    config.server && config.server.address ? config.server.address.trim() : "";
-  if (options.directConnect && serverAddr) {
-    opts.customLaunchArgs = ["--quickPlayMultiplayer", serverAddr];
-    emit({ type: "log", payload: `Connexion directe au serveur : ${serverAddr}` });
+  // Connexion directe au serveur choisi (Minecraft 1.20+ : --quickPlayMultiplayer).
+  // options.serverAddress = serveur sélectionné ; sinon 1er serveur si directConnect.
+  const servers = configStore.serversOf(config);
+  const directAddr = options.serverAddress
+    ? String(options.serverAddress).trim()
+    : options.directConnect && servers[0]
+    ? servers[0].address
+    : "";
+  if (directAddr) {
+    opts.customLaunchArgs = ["--quickPlayMultiplayer", directAddr];
+    emit({ type: "log", payload: `Connexion directe au serveur : ${directAddr}` });
   }
 
   // 4) Lance et relaie les événements.

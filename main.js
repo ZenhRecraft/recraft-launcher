@@ -213,11 +213,34 @@ ipcMain.handle("counter:get", async () => {
   }
 });
 
-// Statut du serveur Minecraft (joueurs en ligne) via Server List Ping.
+// Statut des serveurs Minecraft (joueurs en ligne) via Server List Ping.
+// Renvoie le total (somme) + le détail par serveur, pour l'affichage + le survol.
 ipcMain.handle("server:status", async () => {
-  const addr = (configStore.load().server || {}).address || "";
-  if (!addr) return null;
-  return serverStatus.status(addr);
+  const config = configStore.load();
+  const servers = configStore.serversOf(config);
+  if (!servers.length) return null;
+
+  const results = await Promise.all(
+    servers.map(async (s) => {
+      const st = await serverStatus.status(s.address).catch(() => null);
+      return {
+        name: s.name,
+        address: s.address,
+        online: st ? st.online : null,
+        max: st ? st.max : null,
+        reachable: !!st,
+      };
+    })
+  );
+
+  const reachable = results.filter((r) => r.reachable);
+  const total = reachable.length
+    ? {
+        online: reachable.reduce((a, r) => a + (r.online || 0), 0),
+        max: reachable.reduce((a, r) => a + (r.max || 0), 0),
+      }
+    : null;
+  return { servers: results, total };
 });
 
 /* ----------------------------- Actualités -------------------------------- */

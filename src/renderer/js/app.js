@@ -140,7 +140,7 @@ function renderCountdown() {
   box.innerHTML = "";
   const title = document.createElement("div");
   title.className = "countdown-title";
-  title.innerHTML = `⏳ <b>Saison ${s.current || ""}</b> — échéances à venir`;
+  title.innerHTML = `⏳ <b>Saison ${s.current || ""}</b> · échéances à venir`;
   box.appendChild(title);
 
   const row = document.createElement("div");
@@ -334,7 +334,7 @@ function formatPlaytime(ms) {
 }
 
 function formatDate(ts) {
-  if (!ts) return "—";
+  if (!ts) return "Jamais";
   const d = new Date(ts);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
@@ -362,14 +362,42 @@ async function openProfile() {
   box.classList.remove("hidden");
 }
 
-/* --------------------------- Statut serveur ------------------------ */
+/* --------------------------- Serveurs / statut --------------------- */
+let lastServerStatus = null;
+
+// Liste normalisée des serveurs côté UI (servers[] sinon server unique).
+function serversList() {
+  if (CONFIG && Array.isArray(CONFIG.servers) && CONFIG.servers.length) {
+    return CONFIG.servers
+      .filter((s) => s && s.address)
+      .map((s, i) => ({ name: s.name || `Serveur ${i + 1}`, address: s.address }));
+  }
+  if (CONFIG && CONFIG.server && CONFIG.server.address) {
+    return [{ name: CONFIG.serverName || "Serveur", address: CONFIG.server.address }];
+  }
+  return [];
+}
+
+// Statut (depuis le dernier ping) d'un serveur donné, ou null.
+function serverStatusOf(address) {
+  if (!lastServerStatus || !lastServerStatus.servers) return null;
+  return lastServerStatus.servers.find((x) => x.address === address) || null;
+}
+
 async function refreshServer() {
   const box = $("#server-box");
   try {
     const r = await window.api.getServerStatus();
-    if (r && Number.isFinite(r.online)) {
-      $("#server-players").textContent = r.max ? `${r.online} / ${r.max}` : `${r.online}`;
+    if (r && r.total && Number.isFinite(r.total.online)) {
+      lastServerStatus = r;
+      $("#server-players").textContent = r.total.max ? `${r.total.online} / ${r.total.max}` : `${r.total.online}`;
+      // Détail par serveur (affiché au survol).
+      $("#server-tooltip").innerHTML = (r.servers || []).map((s) => {
+        const val = s.reachable ? (s.max ? `${s.online} / ${s.max}` : `${s.online}`) : "hors ligne";
+        return `<div class="st-row"><span class="st-name">${s.name}</span><span class="st-val ${s.reachable ? "" : "off"}">${val}</span></div>`;
+      }).join("");
       box.classList.remove("hidden");
+      if (!$("#server-menu").classList.contains("hidden")) buildServerMenu(); // rafraîchit les compteurs du menu ouvert
       return;
     }
   } catch {}
@@ -383,6 +411,34 @@ function setupServerStatus() {
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
   start();
 }
+
+/* ------------------ Menu de sélection de serveur (Rejoindre) -------- */
+function buildServerMenu() {
+  const menu = $("#server-menu");
+  const servers = serversList();
+  menu.innerHTML = "";
+  for (const s of servers) {
+    const st = serverStatusOf(s.address);
+    let countHtml = "";
+    if (st && st.reachable) {
+      const c = st.max ? `${st.online} / ${st.max}` : `${st.online}`;
+      countHtml = `<span class="smi-count">${c} en ligne</span>`;
+    } else if (st && !st.reachable) {
+      countHtml = `<span class="smi-count off">hors ligne</span>`;
+    }
+    const item = document.createElement("button");
+    item.className = "server-menu-item";
+    item.innerHTML = `<span class="smi-name">${s.name}</span>${countHtml}`;
+    item.onclick = (e) => { e.stopPropagation(); hideServerMenu(); startLaunch(s.address); };
+    menu.appendChild(item);
+  }
+}
+function toggleServerMenu() {
+  const menu = $("#server-menu");
+  if (menu.classList.contains("hidden")) { buildServerMenu(); menu.classList.remove("hidden"); }
+  else hideServerMenu();
+}
+function hideServerMenu() { $("#server-menu").classList.add("hidden"); }
 
 async function doLogin() {
   setStatus("Connexion Microsoft en cours…");
@@ -399,10 +455,10 @@ async function doLogin() {
 
 function updatePlayButton() {
   $("#btn-play").disabled = !connected || launching;
-  const hasServer = !!(CONFIG && CONFIG.server && CONFIG.server.address);
   const joinBtn = $("#btn-join");
-  joinBtn.style.display = hasServer ? "" : "none";
+  joinBtn.style.display = serversList().length ? "" : "none";
   joinBtn.disabled = !connected || launching;
+  if (launching) hideServerMenu();
 }
 
 /* --------------------------- Mise à jour --------------------------- */
@@ -413,7 +469,7 @@ function handleUpdate(info) {
   action.style.display = "none";
   switch (info.state) {
     case "available":
-      text.textContent = `Mise à jour ${info.version || ""} disponible — téléchargement…`;
+      text.textContent = `Mise à jour ${info.version || ""} disponible, téléchargement…`;
       banner.classList.remove("hidden");
       break;
     case "downloading":
@@ -433,14 +489,17 @@ function handleUpdate(info) {
 }
 
 /* ------------------------------ Jeu -------------------------------- */
-async function startLaunch(directConnect) {
+// serverAddress falsy = lancement simple ; chaîne = connexion directe à ce serveur.
+async function startLaunch(serverAddress) {
   if (launching) return;
   launching = true;
+  hideServerMenu();
   updatePlayButton();
   $("#progress").classList.remove("hidden");
-  setStatus(directConnect ? "Connexion au serveur…" : "Initialisation…");
+  setStatus(serverAddress ? "Connexion au serveur…" : "Initialisation…");
   try {
-    const r = await window.api.launch({ directConnect: !!directConnect });
+    const opts = serverAddress ? { directConnect: true, serverAddress } : {};
+    const r = await window.api.launch(opts);
     if (r && r.alreadyRunning) { launching = false; updatePlayButton(); }
   } catch (e) {
     setStatus("Erreur : " + (e.message || e));
@@ -450,8 +509,14 @@ async function startLaunch(directConnect) {
 }
 
 function setupLaunch() {
-  $("#btn-play").onclick = () => startLaunch(false);
-  $("#btn-join").onclick = () => startLaunch(true);
+  $("#btn-play").onclick = () => startLaunch(null);
+  $("#btn-join").onclick = (e) => { e.stopPropagation(); toggleServerMenu(); };
+  // Ferme le menu de sélection si on clique ailleurs.
+  document.addEventListener("click", (e) => {
+    const menu = $("#server-menu");
+    if (menu.classList.contains("hidden")) return;
+    if (!menu.contains(e.target) && e.target !== $("#btn-join")) hideServerMenu();
+  });
 
   window.api.onLaunchEvent(({ type, payload }) => {
     switch (type) {

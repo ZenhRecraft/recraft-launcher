@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.1.1",
+  "version": "1.1.2",
 
   "minecraft": {
     "version": "1.20.1",
@@ -46,8 +46,14 @@
   },
 
   "server": {
+    "_comment": "Serveur par défaut (rétro-compat). La liste 'servers' ci-dessous fait foi.",
     "address": "play.recraft.fr"
   },
+
+  "servers": [
+    { "name": "Re:Craft 1", "address": "play.recraft.fr" },
+    { "name": "Re:Craft 2", "address": "play2.recraft.fr" }
+  ],
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",

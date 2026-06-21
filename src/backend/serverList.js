@@ -5,18 +5,16 @@ const path = require("path");
 const nbt = require("./nbt");
 
 /**
- * Pré-ajoute le serveur RE:CRAFT dans la liste multijoueur de l'instance
- * (fichier `servers.dat`, NBT non compressé) sans écraser les serveurs que le
- * joueur aurait déjà ajoutés. Idempotent : n'ajoute pas deux fois la même IP.
+ * Pré-inscrit les serveurs RE:CRAFT dans la liste multijoueur de l'instance
+ * (fichier `servers.dat`, NBT non compressé), en tête et dans l'ordre, SANS
+ * écraser les serveurs que le joueur aurait ajoutés lui-même.
  */
 
 function findServersList(root) {
-  // root.value = compound (tableau de tags). On cherche la liste "servers".
   if (!root || root.type !== nbt.T.COMPOUND) return null;
   return root.value.find((t) => t.name === "servers" && t.type === nbt.T.LIST) || null;
 }
 
-/** Construit le compound d'un serveur (name + ip). */
 function serverCompound(name, ip) {
   return [
     { name: "name", type: nbt.T.STRING, value: name },
@@ -24,25 +22,43 @@ function serverCompound(name, ip) {
   ];
 }
 
-/**
- * Garantit la présence de { name, ip } en tête de servers.dat.
- * @returns {{added:boolean, reason?:string}}
- */
-function ensureServer(gameDir, { name, ip }) {
-  if (!gameDir || !ip) return { added: false, reason: "missing-args" };
-  const file = path.join(gameDir, "servers.dat");
+function tagOf(item, key) {
+  return Array.isArray(item) ? item.find((t) => t.name === key) : undefined;
+}
+function ipOf(item) {
+  const t = tagOf(item, "ip");
+  return t ? String(t.value) : "";
+}
 
-  let root = null;
+/** Signature ordonnée (name|ip) d'une liste de serveurs, pour détecter un changement. */
+function signature(items) {
+  return items.map((it) => {
+    const n = tagOf(it, "name");
+    return (n ? String(n.value) : "") + "|" + ipOf(it);
+  }).join("\n");
+}
+
+function readRoot(file) {
   if (fs.existsSync(file)) {
-    try {
-      root = nbt.parse(fs.readFileSync(file));
-    } catch {
-      root = null; // fichier illisible -> on repart d'un fichier neuf
-    }
+    try { return nbt.parse(fs.readFileSync(file)); } catch { /* illisible -> neuf */ }
   }
-  if (!root || root.type !== nbt.T.COMPOUND) {
-    root = { name: "", type: nbt.T.COMPOUND, value: [] };
+  return { name: "", type: nbt.T.COMPOUND, value: [] };
+}
+
+/**
+ * Garantit la présence (en tête, dans l'ordre) des serveurs fournis.
+ * Les autres serveurs du joueur sont conservés, à la suite.
+ * @param {string} gameDir
+ * @param {Array<{name:string,address:string}>} servers
+ * @returns {{changed:boolean, count:number}}
+ */
+function ensureServers(gameDir, servers) {
+  if (!gameDir || !Array.isArray(servers) || !servers.length) {
+    return { changed: false, count: 0 };
   }
+  const file = path.join(gameDir, "servers.dat");
+  const root = readRoot(file);
+  if (root.type !== nbt.T.COMPOUND) return { changed: false, count: 0 };
 
   let list = findServersList(root);
   if (!list) {
@@ -53,23 +69,30 @@ function ensureServer(gameDir, { name, ip }) {
     list.value = { type: nbt.T.COMPOUND, items: [] };
   }
 
-  // Déjà présent (même IP) ? On ne touche à rien.
-  const already = list.value.items.some((srv) =>
-    Array.isArray(srv) && srv.some((tag) => tag.name === "ip" && String(tag.value).toLowerCase() === ip.toLowerCase())
-  );
-  if (already) return { added: false, reason: "already-present" };
+  const oldItems = list.value.items;
+  const oldSig = signature(oldItems);
 
-  // On insère en tête (premier de la liste).
-  list.value.type = nbt.T.COMPOUND;
-  list.value.items.unshift(serverCompound(name, ip));
+  // IPs gérées par nous (en minuscule).
+  const managedIps = new Set(servers.map((s) => s.address.toLowerCase()));
+  // Serveurs du joueur qui ne sont PAS les nôtres (préservés tels quels).
+  const others = oldItems.filter((it) => !managedIps.has(ipOf(it).toLowerCase()));
+  // Nos serveurs, recréés proprement (nom normalisé), dans l'ordre de la config.
+  const ours = servers.map((s) => serverCompound(s.name, s.address));
 
-  try {
-    fs.mkdirSync(gameDir, { recursive: true });
-    fs.writeFileSync(file, nbt.write(root));
-    return { added: true };
-  } catch (e) {
-    return { added: false, reason: e.message };
+  const newItems = [...ours, ...others];
+  const changed = signature(newItems) !== oldSig;
+
+  if (changed) {
+    list.value.type = nbt.T.COMPOUND;
+    list.value.items = newItems;
+    try {
+      fs.mkdirSync(gameDir, { recursive: true });
+      fs.writeFileSync(file, nbt.write(root));
+    } catch {
+      return { changed: false, count: 0 };
+    }
   }
+  return { changed, count: servers.length };
 }
 
-module.exports = { ensureServer };
+module.exports = { ensureServers };

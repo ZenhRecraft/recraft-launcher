@@ -21,6 +21,7 @@ const FALLBACK = {
   theme: { colors: {}, background: "assets/background.png", logo: "assets/logo.png" },
   content: { slogan: "", news: [], links: [] },
   server: { address: "" },
+  servers: [],
   // Mise à jour distante du modpack (auto-update). Désactivé par défaut.
   remote: { enabled: false, url: "" },
   // Compteur de joueurs en ligne (via API JSON, pas de ping serveur).
@@ -39,4 +40,25 @@ function load() {
   }
 }
 
-module.exports = { load, FALLBACK };
+/**
+ * Liste normalisée des serveurs de jeu : utilise config.servers s'il existe,
+ * sinon retombe sur config.server (rétro-compat). Toujours [{name, address}].
+ */
+function serversOf(config) {
+  const list = Array.isArray(config.servers) ? config.servers : [];
+  const seen = new Set();
+  const out = [];
+  list.forEach((s, i) => {
+    if (!s || !s.address || !String(s.address).trim()) return;
+    const address = String(s.address).trim();
+    const key = address.toLowerCase();
+    if (seen.has(key)) return; // dédup par adresse (garde le 1er nom rencontré)
+    seen.add(key);
+    out.push({ name: s.name || `Serveur ${i + 1}`, address });
+  });
+  if (out.length) return out;
+  const addr = config.server && config.server.address ? String(config.server.address).trim() : "";
+  return addr ? [{ name: config.serverName || "Serveur", address: addr }] : [];
+}
+
+module.exports = { load, FALLBACK, serversOf };

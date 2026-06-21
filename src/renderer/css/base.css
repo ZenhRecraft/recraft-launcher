@@ -477,3 +477,54 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .stat-tile { background: rgba(0,0,0,.3); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
 .stat-value { font-family: var(--font-title); font-size: 14px; color: var(--accent-2); margin-bottom: 6px; }
 .stat-label { font-size: 11px; color: var(--text-dim); line-height: 1.35; }
+
+/* =========================================================================
+   v1.1.2 — multi-serveur, compteur global, menu de sélection, retouches
+   ========================================================================= */
+
+/* Icône "réduire" dessinée en CSS (remplace le caractère —) */
+.ico-min { display: inline-block; width: 11px; height: 2px; border-radius: 2px; background: currentColor; vertical-align: middle; }
+
+/* Lien du bandeau de mise à jour : simple texte souligné (plus de pavé/forme) */
+.update-link { background: none; border: none; padding: 0; color: #fff; font-weight: 700; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+.update-link:hover { color: rgba(255,255,255,.82); }
+
+/* Compteur GLOBAL + détail par serveur au survol */
+.server-box { position: relative; cursor: default; }
+.server-tooltip {
+  position: absolute; bottom: calc(100% + 10px); left: 50%;
+  min-width: 190px; padding: 10px 12px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  opacity: 0; visibility: hidden; pointer-events: none; z-index: 30;
+  transform: translateX(-50%) translateY(6px);
+  transition: opacity .18s ease, transform .18s ease, visibility .18s;
+}
+.server-box:hover .server-tooltip { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+.server-tooltip .st-row { display: flex; justify-content: space-between; gap: 18px; font-size: 12px; padding: 3px 0; white-space: nowrap; }
+.server-tooltip .st-name { color: var(--text-dim); }
+.server-tooltip .st-val { color: var(--text); font-weight: 700; }
+.server-tooltip .st-val.off { color: var(--danger); font-weight: 600; }
+
+/* Menu de sélection de serveur (apparaît au-dessus du bouton Rejoindre) */
+.play-group { position: relative; }
+.server-menu {
+  position: absolute; bottom: calc(100% + 10px); right: 0; min-width: 240px;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--panel-2); border: 1px solid var(--accent); border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.55); z-index: 30; animation: cardPop .18s ease both;
+}
+.server-menu.hidden { display: none; }
+.server-menu-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  text-align: left; padding: 9px 12px; border-radius: 8px;
+  background: rgba(0,0,0,.25); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
+}
+.server-menu-item:hover { background: rgba(176,38,255,.22); border-color: var(--accent); transform: translateY(-1px); }
+.smi-name { font-weight: 700; font-size: 13px; }
+.smi-count { font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+.smi-count:empty { display: none; }
+.smi-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.smi-count.off { color: var(--danger); }
+.smi-count.off::before { background: #888; box-shadow: none; }
