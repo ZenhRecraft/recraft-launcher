@@ -18,8 +18,22 @@ Contenu :
 4) Panel : fichier de démarrage index.js, commande "npm start", puis Démarre.
 5) Vérifie : http://203.0.113.10:7777/manifest.remote.json -> doit afficher du JSON.
 
-MISE À JOUR DU MODPACK
-1) Modifie pack/ dans le launcher  2) incrémente packVersion dans pack/manifest.json
-3) npm run build-manifest          4) ré-envoie pack/ en SFTP (en écrasant)
-Les joueurs reçoivent la MAJ au prochain lancement. Aucune réinstallation.
+MISE À JOUR DU MODPACK  (le serveur régénère le manifeste TOUT SEUL)
+------------------------------------------------------------------
+AJOUT / RETRAIT / MAJ DE MODS :
+1) Modifie le dossier pack/mods/ DIRECTEMENT sur l'instance (SFTP) :
+   ajoute/supprime les .jar voulus.
+2) REDÉMARRE l'instance (ou ouvre http://203.0.113.10:7777/rebuild dans un
+   navigateur). -> manifest.remote.json est régénéré automatiquement à partir
+   des fichiers réellement présents.
+3) C'est tout : les joueurs reçoivent les nouveaux mods au prochain lancement
+   (les mods retirés sont supprimés chez eux). Aucune réinstallation.
+
+CHANGEMENT DE CONFIG (config/, kubejs, fancymenu, ...) :
+   Idem, MAIS incrémente aussi "packVersion" dans pack/manifest.json avant de
+   redémarrer (les dossiers de config ne sont re-poussés que lors d'un
+   changement de version). Les mods, eux, se synchronisent à chaque lancement.
+
+IMPORTANT : ne PAS se contenter de changer les fichiers sans redémarrer /
+sans /rebuild — le launcher se fie au manifeste, pas au contenu live du dossier.
 ==================================================================
