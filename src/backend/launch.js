@@ -7,6 +7,8 @@ const { Client } = require("minecraft-launcher-core");
 const settingsStore = require("./settings");
 const packManager = require("./packManager");
 const remotePack = require("./remotePack");
+const curseforgePack = require("./curseforgePack");
+const userMods = require("./userMods");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
 const serverList = require("./serverList");
@@ -121,14 +123,33 @@ async function launchGame(token, config, emit, options = {}) {
   }
   emit({ type: "log", payload: "Java 17 : " + javaExe });
 
-  // 1) Synchronise le modpack. Distant prioritaire ; local en secours.
+  // 1) Synchronise le modpack.
+  //    CurseForge (proxy serveur) prioritaire -> serveur de pack -> local.
   const remoteCfg = config.remote || {};
+  const cfCfg = config.curseforge || {};
   const remoteUrl =
     remoteCfg.url && remoteCfg.url.trim() ? remoteCfg.url.trim() : endpoint.remoteUrl();
+  const userModNames = new Set(userMods.enabledFileNames());
 
   let synced = false;
-  if (remoteCfg.enabled && remoteUrl) {
-    const r = await remotePack.sync(gameDir, { url: remoteUrl }, emit);
+
+  if (cfCfg.enabled && remoteUrl) {
+    const r = await curseforgePack.sync(gameDir, { baseUrl: remoteUrl, userModFileNames: userModNames }, emit);
+    if (r.ok) {
+      synced = true;
+      emit({
+        type: "log",
+        payload:
+          `Modpack CurseForge synchronisé — ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)` +
+          (r.fallback ? `, ${r.fallback} via serveur de pack` : ""),
+      });
+    } else {
+      emit({ type: "log", payload: `CurseForge indisponible (${r.reason}) — bascule sur le serveur de pack.` });
+    }
+  }
+
+  if (!synced && remoteCfg.enabled && remoteUrl) {
+    const r = await remotePack.sync(gameDir, { url: remoteUrl, userModFileNames: userModNames }, emit);
     if (r.ok) {
       synced = true;
       emit({
@@ -144,6 +165,14 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "status", payload: "Préparation du modpack local…" });
     const local = await packManager.sync(gameDir, emit);
     emit({ type: "log", payload: `Modpack local v${local.packVersion}` });
+  }
+
+  // 1ter) Fusionne les mods perso du joueur (jamais supprimés par la synchro).
+  try {
+    const n = await userMods.applyTo(gameDir);
+    if (n) emit({ type: "log", payload: `${n} mod(s) perso ajouté(s).` });
+  } catch (e) {
+    emit({ type: "log", payload: "Mods perso ignorés : " + (e.message || e) });
   }
 
   // 1bis) Pré-inscrit les serveurs RE:CRAFT à la liste multijoueur (en tête, dans

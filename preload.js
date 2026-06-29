@@ -32,6 +32,13 @@ contextBridge.exposeInMainWorld("api", {
   openInstanceDir: () => ipcRenderer.invoke("app:openInstanceDir"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
 
+  // Mods perso
+  listUserMods: () => ipcRenderer.invoke("usermods:list"),
+  addUserMods: () => ipcRenderer.invoke("usermods:add"),
+  removeUserMod: (name) => ipcRenderer.invoke("usermods:remove", name),
+  toggleUserMod: (name, enabled) => ipcRenderer.invoke("usermods:toggle", { name, enabled }),
+  openUserModsDir: () => ipcRenderer.invoke("usermods:openDir"),
+
   // Auth
   authSilent: () => ipcRenderer.invoke("auth:silent"),
   authLogin: () => ipcRenderer.invoke("auth:login"),

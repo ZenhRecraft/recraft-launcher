@@ -528,3 +528,19 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .smi-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; }
 .smi-count.off { color: var(--danger); }
 .smi-count.off::before { background: #888; box-shadow: none; }
+
+/* ----- Page Mods (mods perso) ----- */
+.mods-actions { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.usermods-list { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.usermod-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(6px);
+  transition: border-color .15s ease, opacity .15s ease;
+}
+.usermod-row:hover { border-color: var(--accent); }
+.usermod-row.off { opacity: .55; }
+.um-name { font-size: 13px; font-weight: 600; color: var(--text); word-break: break-all; }
+.um-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.um-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.um-remove:hover { border-color: var(--danger) !important; background: var(--danger) !important; color: #fff; }

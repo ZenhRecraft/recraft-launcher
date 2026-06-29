@@ -13,6 +13,7 @@ const packManager = require("./src/backend/packManager");
 const serverStatus = require("./src/backend/serverStatus");
 const newsStore = require("./src/backend/news");
 const stats = require("./src/backend/stats");
+const userMods = require("./src/backend/userMods");
 const endpoint = require("./src/backend/endpoint");
 
 let mainWindow = null;
@@ -265,6 +266,23 @@ ipcMain.handle("stats:get", () => {
 ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("app:openLauncherDir", () => shell.openPath(paths.dataDir));
 ipcMain.handle("app:openInstanceDir", () => shell.openPath(resolveGameDir()));
+
+/* --------------------------- Mods perso (usermods) ----------------------- */
+ipcMain.handle("usermods:list", () => userMods.list());
+ipcMain.handle("usermods:add", async () => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Mods Java", extensions: ["jar"] }],
+  });
+  if (!r.canceled) for (const p of r.filePaths) { try { userMods.add(p); } catch {} }
+  return userMods.list();
+});
+ipcMain.handle("usermods:remove", (_e, name) => { userMods.remove(name); return userMods.list(); });
+ipcMain.handle("usermods:toggle", (_e, payload) => {
+  userMods.setEnabled(payload.name, payload.enabled);
+  return userMods.list();
+});
+ipcMain.handle("usermods:openDir", () => { userMods.ensureDir(); return shell.openPath(paths.userModsDir); });
 
 /* ----------------------------- Réglages ---------------------------- */
 ipcMain.handle("settings:get", () => settingsStore.load());

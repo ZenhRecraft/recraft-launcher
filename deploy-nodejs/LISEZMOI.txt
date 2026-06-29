@@ -36,4 +36,32 @@ CHANGEMENT DE CONFIG (config/, kubejs, fancymenu, ...) :
 
 IMPORTANT : ne PAS se contenter de changer les fichiers sans redémarrer /
 sans /rebuild — le launcher se fie au manifeste, pas au contenu live du dossier.
+
+==================================================================
+  MODE CURSEFORGE (le launcher télécharge le modpack depuis CurseForge)
+==================================================================
+La clé API CurseForge reste UNIQUEMENT sur ce serveur (jamais dans le .exe).
+
+1) Sur l'instance AMP : Configuration -> Variables (ou "Startup") -> ajoute
+   une variable d'environnement :
+       CF_API_KEY = <ta clé API CurseForge>
+   (optionnel) CF_PROJECT_ID = 1576387   (déjà la valeur par défaut)
+   ⚠️ Régénère ta clé sur CurseForge si elle a déjà circulé ailleurs.
+
+2) Redémarre l'instance. Au log tu dois voir :
+       [cf] manifeste résolu : 377 mods (365 CDN, 12 fallback), modpack ...
+   Vérifie : http://203.0.113.10:7777/cf/manifest -> JSON avec "ok": true
+
+3) Le serveur garde dans pack/mods/ les ~12 mods que CurseForge interdit de
+   télécharger via l'API (le launcher les prend ici). Tu peux y laisser TOUS
+   les mods (ça sert aussi de fallback complet si CurseForge est down).
+
+COMMENT POUSSER UNE MAJ DU MODPACK (mode CurseForge) :
+   Publie simplement ta nouvelle version du modpack sur CurseForge. Le serveur
+   détecte la nouvelle version (toutes les quelques minutes, ou via
+   http://203.0.113.10:7777/cf/manifest?refresh ) et les joueurs l'ont au
+   prochain lancement. Pense à garder les ~12 mods "fallback" à jour dans pack/mods/.
+
+   -> Si tu préfères ne PAS utiliser CurseForge : mets "curseforge".enabled=false
+      dans config/launcher.json (le launcher repasse sur ton serveur de pack).
 ==================================================================

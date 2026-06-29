@@ -1,33 +1,41 @@
 "use strict";
 
 /**
- * Serveur d'hébergement du modpack RE:CRAFT pour instance Node.js (Pterodactyl/AMP).
- * Sert le dossier ./pack (placé À CÔTÉ de ce fichier) en HTTP, sans dépendance.
+ * Serveur d'hébergement du modpack RE:CRAFT (instance Node.js Pterodactyl/AMP).
+ * Sert ./pack en HTTP + 2 nouveautés :
  *
- * NOUVEAU : régénère AUTOMATIQUEMENT `manifest.remote.json` au démarrage en
- * scannant les fichiers réellement présents. Workflow admin = juste :
- *   1. modifier les mods/configs dans le dossier pack/ de l'instance ;
- *   2. REDÉMARRER l'instance (ou appeler GET /rebuild).
- * -> les joueurs reçoivent les changements au prochain lancement du launcher.
+ *  1) Régénération AUTO de manifest.remote.json au démarrage / via GET /rebuild.
  *
- * (Le launcher se fie au manifeste, PAS au contenu live du dossier : sans
- *  régénération, les nouveaux mods ne seraient pas téléchargés et les mods
- *  retirés provoqueraient une erreur "Pack incomplet" côté joueur.)
+ *  2) PROXY CurseForge (GET /cf/manifest) : avec la clé API stockée UNIQUEMENT
+ *     ici (variable d'environnement CF_API_KEY), résout le modpack CurseForge
+ *     et renvoie la liste des mods avec leurs URLs de téléchargement.
+ *       - mods autorisés -> URL du CDN CurseForge (publique, sans clé) ;
+ *       - mods bloqués (downloadUrl null) -> url=null + fallback:true
+ *         (le launcher les prendra sur CE serveur, /mods/<fichier>).
+ *     => La clé NE QUITTE JAMAIS le serveur. Le launcher n'en a pas besoin.
  *
- * Écoute sur 0.0.0.0 et le port fourni par le panel (SERVER_PORT), sinon 7777.
+ * Variables d'environnement :
+ *   SERVER_PORT / PORT  : port d'écoute (défaut 7777)
+ *   PACK_DIR            : dossier servi (défaut ./pack)
+ *   CF_API_KEY          : clé API CurseForge (OBLIGATOIRE pour /cf/manifest)
+ *   CF_PROJECT_ID       : id du projet modpack (défaut 1576387)
+ *
+ * Sans dépendance : http/https/zlib natifs + mini-lecteur ZIP intégré.
  */
 
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 
 const HOST = "0.0.0.0";
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 7777);
-// Dossier servi : ./pack par défaut (modifiable via la variable PACK_DIR).
 const ROOT = path.resolve(process.env.PACK_DIR || path.join(__dirname, "pack"));
 const MANIFEST = path.join(ROOT, "manifest.remote.json");
+const CF_PROJECT_ID = process.env.CF_PROJECT_ID || "1576387";
 
 const TYPES = {
   ".json": "application/json; charset=utf-8",
@@ -41,7 +49,186 @@ const TYPES = {
   ".js": "text/plain; charset=utf-8",
 };
 
-/* ----------------------- Génération du manifeste ------------------------- */
+/* ----------------------------- HTTPS helpers ----------------------------- */
+// Compatibles toutes versions de Node (pas de dépendance à fetch global).
+function httpsJson(url, { method = "GET", headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const h = { ...headers };
+    if (body) h["Content-Length"] = Buffer.byteLength(body);
+    const req = https.request(
+      { hostname: u.hostname, path: u.pathname + u.search, method, headers: h },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return resolve(httpsJson(res.headers.location, { method, headers, body }));
+        }
+        let d = "";
+        res.on("data", (c) => (d += c));
+        res.on("end", () => {
+          try { resolve(JSON.parse(d)); }
+          catch { reject(new Error("Réponse JSON invalide (HTTP " + res.statusCode + ")")); }
+        });
+      }
+    );
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+function httpsBuffer(url) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    https
+      .get({ hostname: u.hostname, path: u.pathname + u.search }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return resolve(httpsBuffer(res.headers.location));
+        }
+        if (res.statusCode !== 200) { res.resume(); return reject(new Error("HTTP " + res.statusCode)); }
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve(Buffer.concat(chunks)));
+      })
+      .on("error", reject);
+  });
+}
+
+/* -------------------------- Mini-lecteur ZIP ----------------------------- */
+// Extrait UNE entrée d'un buffer ZIP (assez pour lire manifest.json du modpack).
+function readZipEntry(buf, targetName) {
+  let eocd = -1;
+  const minScan = Math.max(0, buf.length - 22 - 65535);
+  for (let i = buf.length - 22; i >= minScan; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("ZIP: EOCD introuvable");
+  const cdCount = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < cdCount; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const lho = buf.readUInt32LE(p + 42);
+    const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
+    if (name === targetName) {
+      const lNameLen = buf.readUInt16LE(lho + 26);
+      const lExtraLen = buf.readUInt16LE(lho + 28);
+      const dataStart = lho + 30 + lNameLen + lExtraLen;
+      const data = buf.subarray(dataStart, dataStart + compSize);
+      if (method === 0) return Buffer.from(data);
+      if (method === 8) return zlib.inflateRawSync(data);
+      throw new Error("ZIP: méthode de compression non gérée " + method);
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error("ZIP: entrée introuvable " + targetName);
+}
+
+/* --------------------------- Proxy CurseForge ---------------------------- */
+const CF_API = "https://api.curseforge.com";
+
+async function buildCfPayload() {
+  const key = process.env.CF_API_KEY;
+  if (!key) throw new Error("CF_API_KEY non défini");
+  const H = { "x-api-key": key, Accept: "application/json" };
+
+  // 1) Projet -> fichier principal (dernière version publiée).
+  const proj = await httpsJson(`${CF_API}/v1/mods/${CF_PROJECT_ID}`, { headers: H });
+  const fileId = proj.data.mainFileId;
+
+  // 2) Infos du fichier modpack -> URL du zip (CDN).
+  const fInfo = await httpsJson(`${CF_API}/v1/mods/${CF_PROJECT_ID}/files/${fileId}`, { headers: H });
+  const zipUrl = fInfo.data.downloadUrl;
+  const zipName = fInfo.data.fileName;
+  if (!zipUrl) throw new Error("Le fichier modpack n'est pas téléchargeable via l'API (downloadUrl null)");
+
+  // 3) Télécharge le zip, lit manifest.json.
+  const zipBuf = await httpsBuffer(zipUrl);
+  const manifest = JSON.parse(readZipEntry(zipBuf, "manifest.json").toString("utf8"));
+  const mc = manifest.minecraft.version;
+  const loader = (manifest.minecraft.modLoaders.find((l) => l.primary) || manifest.minecraft.modLoaders[0] || {}).id || "";
+  const forge = loader.replace(/^forge-/, "");
+
+  // 4) Résout les URLs de tous les mods (par paquets de 50).
+  const ids = manifest.files.map((f) => f.fileID);
+  const resolved = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const r = await httpsJson(`${CF_API}/v1/mods/files`, {
+      method: "POST",
+      headers: { ...H, "Content-Type": "application/json" },
+      body: JSON.stringify({ fileIds: chunk }),
+    });
+    for (const file of r.data || []) resolved.set(file.id, file);
+  }
+
+  const mods = manifest.files.map((f) => {
+    const file = resolved.get(f.fileID);
+    if (!file) return { fileId: f.fileID, fileName: null, url: null, size: 0, fallback: true, missing: true };
+    return {
+      fileId: file.id,
+      fileName: file.fileName,
+      url: file.downloadUrl || null, // null => le launcher prendra /mods/<fileName> sur CE serveur
+      size: file.fileLength || 0,
+      fallback: !file.downloadUrl,
+    };
+  });
+
+  const blocked = mods.filter((m) => m.fallback).length;
+  return {
+    ok: true,
+    modpackFileId: fileId,
+    modpackName: zipName,
+    modpackUrl: zipUrl,
+    minecraft: mc,
+    forge,
+    generatedAt: new Date().toISOString(),
+    counts: { total: mods.length, cdn: mods.length - blocked, fallback: blocked },
+    mods,
+  };
+}
+
+let cfCache = null; // { fileId, payload }
+let cfBuilding = null;
+
+async function getCfPayload(force) {
+  const key = process.env.CF_API_KEY;
+  if (!key) return { ok: false, error: "CF_API_KEY non défini sur le serveur" };
+
+  // Si on a déjà un cache et qu'aucune nouvelle version n'est sortie -> on le sert.
+  if (!force && cfCache) {
+    try {
+      const proj = await httpsJson(`${CF_API}/v1/mods/${CF_PROJECT_ID}`, {
+        headers: { "x-api-key": key, Accept: "application/json" },
+      });
+      if (proj.data && proj.data.mainFileId === cfCache.fileId) return cfCache.payload;
+    } catch {
+      return cfCache.payload; // CF injoignable -> on sert le cache
+    }
+  }
+  if (cfBuilding) return cfBuilding;
+  cfBuilding = (async () => {
+    try {
+      const p = await buildCfPayload();
+      cfCache = { fileId: p.modpackFileId, payload: p };
+      console.log(`[cf] manifeste résolu : ${p.mods.length} mods (${p.counts.cdn} CDN, ${p.counts.fallback} fallback), modpack ${p.modpackName}`);
+      return p;
+    } catch (e) {
+      console.error("[cf] échec :", e.message);
+      return cfCache ? cfCache.payload : { ok: false, error: String(e.message || e) };
+    } finally {
+      cfBuilding = null;
+    }
+  })();
+  return cfBuilding;
+}
+
+/* ----------------------- Génération du manifeste pack -------------------- */
 function sha1Stream(file) {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash("sha1");
@@ -54,11 +241,7 @@ function sha1Stream(file) {
 
 async function walk(dir, base, out) {
   let entries;
-  try {
-    entries = await fsp.readdir(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
+  try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
     if (e.name.startsWith(".")) continue;
     const full = path.join(dir, e.name);
@@ -75,29 +258,23 @@ async function walk(dir, base, out) {
 
 let rebuilding = false;
 let lastResult = null;
-
 async function rebuildManifest() {
   if (rebuilding) return lastResult || { ok: false, reason: "rebuild déjà en cours" };
   rebuilding = true;
   const t0 = Date.now();
   try {
-    const localManifestPath = path.join(ROOT, "manifest.json");
     let local;
-    try {
-      local = JSON.parse(await fsp.readFile(localManifestPath, "utf-8"));
-    } catch {
+    try { local = JSON.parse(await fsp.readFile(path.join(ROOT, "manifest.json"), "utf-8")); }
+    catch {
       rebuilding = false;
-      lastResult = { ok: false, reason: "pack/manifest.json introuvable — manifeste NON régénéré" };
+      lastResult = { ok: false, reason: "pack/manifest.json introuvable" };
       console.warn("[manifest] " + lastResult.reason);
       return lastResult;
     }
-
     const mirror = local.mirror || ["mods"];
     const copyOnUpdate = local.copyOnUpdate || [];
     const managedDirs = [...mirror, ...copyOnUpdate];
 
-    // Réutilise les SHA-1 existants quand le chemin+taille sont inchangés
-    // (cohérent avec la synchro par TAILLE côté launcher) -> redémarrage rapide.
     const oldHashes = new Map();
     try {
       const prev = JSON.parse(await fsp.readFile(MANIFEST, "utf-8"));
@@ -116,23 +293,14 @@ async function rebuildManifest() {
     }
     files.sort((a, b) => a.path.localeCompare(b.path));
 
-    const remote = {
-      packVersion: local.packVersion,
-      generatedAt: new Date().toISOString(),
-      mirror,
-      copyOnUpdate,
-      files,
-    };
-
-    // Écriture atomique (tmp + rename) pour ne jamais servir un manifeste partiel.
+    const remote = { packVersion: local.packVersion, generatedAt: new Date().toISOString(), mirror, copyOnUpdate, files };
     const tmp = MANIFEST + ".tmp";
     await fsp.writeFile(tmp, JSON.stringify(remote, null, 2), "utf-8");
     await fsp.rename(tmp, MANIFEST);
 
     const totalMb = (files.reduce((s, f) => s + f.size, 0) / (1024 * 1024)).toFixed(1);
-    const ms = Date.now() - t0;
-    lastResult = { ok: true, packVersion: remote.packVersion, files: files.length, hashed, totalMb: Number(totalMb), ms };
-    console.log(`[manifest] régénéré : ${files.length} fichiers (${totalMb} Mo), ${hashed} (re)hashés, ${ms} ms, packVersion ${remote.packVersion}`);
+    lastResult = { ok: true, packVersion: remote.packVersion, files: files.length, hashed, totalMb: Number(totalMb), ms: Date.now() - t0 };
+    console.log(`[manifest] régénéré : ${files.length} fichiers (${totalMb} Mo), ${hashed} (re)hashés, ${lastResult.ms} ms`);
     return lastResult;
   } catch (e) {
     lastResult = { ok: false, reason: String(e && e.message ? e.message : e) };
@@ -146,14 +314,19 @@ async function rebuildManifest() {
 /* ------------------------------ Serveur HTTP ----------------------------- */
 const server = http.createServer(async (req, res) => {
   let urlPath;
-  try {
-    urlPath = decodeURIComponent(req.url.split("?")[0]);
-  } catch {
-    res.writeHead(400).end("Bad request");
+  try { urlPath = decodeURIComponent(req.url.split("?")[0]); }
+  catch { res.writeHead(400).end("Bad request"); return; }
+
+  // Proxy CurseForge.
+  if (urlPath === "/cf/manifest") {
+    const force = /[?&]refresh\b/.test(req.url);
+    const p = await getCfPayload(force);
+    res.writeHead(p && p.ok ? 200 : 503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" });
+    res.end(JSON.stringify(p));
     return;
   }
 
-  // Endpoint utilitaire : régénère le manifeste à la demande (sans redémarrer).
+  // Régénération du manifeste du pack à la demande.
   if (urlPath === "/rebuild") {
     const r = await rebuildManifest();
     res.writeHead(r.ok ? 200 : 500, { "Content-Type": "application/json; charset=utf-8" });
@@ -161,29 +334,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Neutralise le path traversal (../) et les slashs de tête.
-  const safe = path
-    .normalize(urlPath)
-    .replace(/^(\.\.[/\\])+/, "")
-    .replace(/^[/\\]+/, "");
+  // Fichiers statiques.
+  const safe = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "").replace(/^[/\\]+/, "");
   const filePath = path.join(ROOT, safe);
-
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403).end("Forbidden");
-    return;
-  }
+  if (!filePath.startsWith(ROOT)) { res.writeHead(403).end("Forbidden"); return; }
 
   fs.stat(filePath, (err, stat) => {
-    if (err || !stat.isFile()) {
-      res.writeHead(404).end("Not found");
-      return;
-    }
+    if (err || !stat.isFile()) { res.writeHead(404).end("Not found"); return; }
     const type = TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream";
-    res.writeHead(200, {
-      "Content-Type": type,
-      "Content-Length": stat.size,
-      "Cache-Control": "no-cache",
-    });
+    res.writeHead(200, { "Content-Type": type, "Content-Length": stat.size, "Cache-Control": "no-cache" });
     fs.createReadStream(filePath).pipe(res);
   });
 });
@@ -193,15 +352,17 @@ server.listen(PORT, HOST, () => {
   console.log(" Serveur pack RE:CRAFT démarré");
   console.log("   dossier servi : " + ROOT);
   console.log("   écoute        : http://" + HOST + ":" + PORT);
-  console.log("   manifeste     : /manifest.remote.json");
-  console.log("   régénérer     : /rebuild  (ou redémarrer l'instance)");
+  console.log("   pack manifest : /manifest.remote.json   (régénérer: /rebuild)");
+  console.log("   proxy CF      : /cf/manifest" + (process.env.CF_API_KEY ? "" : "   [CF_API_KEY NON DÉFINI]"));
   console.log("================================================");
-  if (!fs.existsSync(ROOT)) {
-    console.warn("\n[!] ATTENTION : le dossier 'pack' est introuvable à côté de index.js.");
-    console.warn("    Envoie ton dossier pack/ dans le même répertoire que ce fichier.\n");
-    return;
+  if (fs.existsSync(ROOT)) {
+    console.log("[manifest] régénération au démarrage…");
+    rebuildManifest();
+  } else {
+    console.warn("\n[!] Dossier 'pack' introuvable à côté de index.js — envoie ton dossier pack/.\n");
   }
-  // Régénère le manifeste au démarrage (en arrière-plan : l'écoute est déjà active).
-  console.log("[manifest] régénération au démarrage…");
-  rebuildManifest();
+  if (process.env.CF_API_KEY) {
+    console.log("[cf] préchauffage du manifeste CurseForge…");
+    getCfPayload(true).catch(() => {});
+  }
 });

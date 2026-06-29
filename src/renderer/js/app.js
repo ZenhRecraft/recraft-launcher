@@ -189,11 +189,43 @@ function setupNav() {
       document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const view = btn.dataset.view;
-      for (const v of ["home", "seasons", "settings"]) {
+      for (const v of ["home", "seasons", "mods", "settings"]) {
         $("#view-" + v).classList.toggle("hidden", v !== view);
       }
+      if (view === "mods") renderUserMods();
     };
   });
+}
+
+/* ------------------------------ Mods perso ------------------------------- */
+async function renderUserMods() {
+  const box = $("#usermods-list");
+  let mods = [];
+  try { mods = await window.api.listUserMods(); } catch {}
+  box.innerHTML = "";
+  if (!mods.length) {
+    box.innerHTML = `<p class="empty">Aucun mod perso. Clique sur « Ajouter des mods » pour en installer (ils resteront même après les mises à jour).</p>`;
+    return;
+  }
+  for (const m of mods) {
+    const kb = Math.round((m.size || 0) / 1024);
+    const row = document.createElement("div");
+    row.className = "usermod-row" + (m.enabled ? "" : " off");
+    row.innerHTML =
+      `<div class="um-info"><div class="um-name">${m.name}</div>` +
+      `<div class="um-meta">${kb} Ko · ${m.enabled ? "activé" : "désactivé"}</div></div>` +
+      `<div class="um-actions">` +
+      `<button class="btn-sm um-toggle">${m.enabled ? "Désactiver" : "Activer"}</button>` +
+      `<button class="btn-sm um-remove">Supprimer</button></div>`;
+    row.querySelector(".um-toggle").onclick = async () => { await window.api.toggleUserMod(m.name, !m.enabled); renderUserMods(); };
+    row.querySelector(".um-remove").onclick = async () => { await window.api.removeUserMod(m.name); renderUserMods(); };
+    box.appendChild(row);
+  }
+}
+
+function setupMods() {
+  $("#usermods-add").onclick = async () => { await window.api.addUserMods(); renderUserMods(); };
+  $("#usermods-folder").onclick = () => window.api.openUserModsDir();
 }
 
 /* ----------------------------- Réglages ---------------------------- */
@@ -609,6 +641,7 @@ async function init() {
   setupSettingsActions();
   setupLaunch();
   setupServerStatus();
+  setupMods();
   renderNews();
 
   try {

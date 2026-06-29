@@ -24,6 +24,8 @@ const FALLBACK = {
   servers: [],
   // Mise à jour distante du modpack (auto-update). Désactivé par défaut.
   remote: { enabled: false, url: "" },
+  // Téléchargement du modpack via CurseForge (proxy serveur). Désactivé par défaut.
+  curseforge: { enabled: false },
   // Compteur de joueurs en ligne (via API JSON, pas de ping serveur).
   counter: { enabled: false, url: "", jsonPath: "online", refreshSeconds: 60 },
   // Auth Microsoft : client_id d'une app Azure (avec redirect http://localhost)

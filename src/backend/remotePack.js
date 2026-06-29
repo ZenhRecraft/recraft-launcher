@@ -184,19 +184,21 @@ async function sync(gameDir, remoteCfg, emit) {
     );
   }
 
-  // Suppression dans les dossiers miroir des fichiers absents du manifeste.
+  // Suppression dans les dossiers miroir des fichiers absents du manifeste —
+  // SAUF les mods ajoutés manuellement par le joueur (préservés).
+  const userModNames = remoteCfg.userModFileNames instanceof Set ? remoteCfg.userModFileNames : new Set();
   let removed = 0;
   if (files.length) {
     const wanted = new Set(files.filter((f) => inDirs(f.path, mirror)).map((f) => f.path));
     for (const dir of mirror) {
       const localFiles = await listLocalFiles(path.join(gameDir, dir), gameDir, []);
       for (const rel of localFiles) {
-        if (!wanted.has(rel)) {
-          try {
-            await fsp.unlink(path.join(gameDir, rel));
-            removed += 1;
-          } catch {}
-        }
+        if (wanted.has(rel)) continue;
+        if (userModNames.has(path.basename(rel))) continue; // mod perso -> préservé
+        try {
+          await fsp.unlink(path.join(gameDir, rel));
+          removed += 1;
+        } catch {}
       }
     }
   }

@@ -34,12 +34,16 @@ const dataDir = path.join(app.getPath("appData"), "RecraftLauncher");
 // Instance de jeu (où Minecraft + Forge + mods sont installés/lancés)
 const defaultGameDir = path.join(dataDir, "instance");
 
+// Mods ajoutés manuellement par le joueur (préservés à chaque synchro)
+const userModsDir = path.join(dataDir, "usermods");
+
 const paths = {
   isDev,
   appRoot,
   packDir,
   dataDir,
   defaultGameDir,
+  userModsDir,
   configDir: path.join(appRoot, "config"),
   themeDir: path.join(appRoot, "theme"),
   launcherConfig: path.join(appRoot, "config", "launcher.json"),

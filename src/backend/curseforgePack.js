@@ -1,0 +1,206 @@
+"use strict";
+
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const AdmZip = require("adm-zip");
+
+/**
+ * Synchronisation du modpack depuis CurseForge, en mode HYBRIDE.
+ *
+ * Le launcher n'a PAS la clé API : il interroge le proxy du serveur de pack
+ * (`<base>/cf/manifest`), qui résout le modpack CurseForge et renvoie, pour
+ * chaque mod, soit une URL du CDN CurseForge, soit `url:null` (mod bloqué) —
+ * auquel cas on le récupère sur le serveur de pack (`<base>/mods/<fichier>`).
+ *
+ * Les `overrides/` (config, kubejs, …) sont extraits du zip du modpack
+ * (téléchargé depuis le CDN CurseForge, sans clé).
+ *
+ * Les mods AJOUTÉS MANUELLEMENT par le joueur (usermods) sont préservés :
+ * on ne supprime que les .jar qui ne sont ni dans le modpack ni des mods perso.
+ */
+
+const CF_MARKER = ".recraft-cf.json";
+const CONCURRENCY = 6;
+
+function joinUrl(base, rel) {
+  return base.replace(/\/+$/, "") + "/" + rel.replace(/^\/+/, "");
+}
+function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function downloadTo(url, dest, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const buf = Buffer.from(await res.arrayBuffer());
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.writeFile(dest, buf);
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (i < attempts - 1) await delay(400 * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
+async function runPool(items, concurrency, worker) {
+  let idx = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (idx < items.length) {
+      const i = idx++;
+      await worker(items[i]);
+    }
+  });
+  await Promise.all(runners);
+}
+
+async function readMarker(gameDir) {
+  try { return JSON.parse(await fsp.readFile(path.join(gameDir, CF_MARKER), "utf-8")); }
+  catch { return { modpackFileId: null }; }
+}
+async function writeMarker(gameDir, modpackFileId) {
+  await fsp.writeFile(
+    path.join(gameDir, CF_MARKER),
+    JSON.stringify({ modpackFileId, syncedAt: new Date().toISOString() }, null, 2),
+    "utf-8"
+  );
+}
+
+async function listJars(dir) {
+  try { return (await fsp.readdir(dir)).filter((f) => f.toLowerCase().endsWith(".jar")); }
+  catch { return []; }
+}
+
+/** Extrait overrides/* du zip du modpack vers gameDir. Renvoie le set des mods d'override. */
+async function applyOverrides(zipBuf, gameDir, emit) {
+  const overrideMods = new Set();
+  const zip = new AdmZip(zipBuf);
+  const entries = zip.getEntries();
+  let count = 0;
+  for (const e of entries) {
+    if (e.isDirectory) continue;
+    if (!e.entryName.startsWith("overrides/")) continue;
+    const rel = e.entryName.slice("overrides/".length);
+    if (!rel) continue;
+    const dest = path.join(gameDir, rel);
+    await fsp.mkdir(path.dirname(dest), { recursive: true });
+    await fsp.writeFile(dest, e.getData());
+    count++;
+    if (/^mods\/.+\.jar$/i.test(rel)) overrideMods.add(path.basename(rel));
+  }
+  if (emit) emit({ type: "log", payload: `Overrides appliqués : ${count} fichier(s)` });
+  return overrideMods;
+}
+
+/**
+ * @param {string} gameDir
+ * @param {{ baseUrl:string, userModFileNames?:Set<string> }} opts
+ * @param {(e:{type:string,payload:any})=>void} emit
+ * @returns {Promise<{ok:boolean, reason?:string, modpackFileId?:number, downloaded?:number, removed?:number, fallback?:number, minecraft?:string, forge?:string}>}
+ */
+async function sync(gameDir, opts, emit) {
+  const base = opts.baseUrl;
+  const userMods = opts.userModFileNames || new Set();
+
+  emit({ type: "status", payload: "Récupération du modpack CurseForge…" });
+  let payload;
+  try {
+    const res = await fetch(joinUrl(base, "cf/manifest"), { cache: "no-store" });
+    payload = await res.json();
+    if (!res.ok || !payload || !payload.ok) {
+      return { ok: false, reason: (payload && payload.error) || `HTTP ${res.status}` };
+    }
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+
+  const marker = await readMarker(gameDir);
+  const isUpdate = marker.modpackFileId !== payload.modpackFileId;
+  await fsp.mkdir(path.join(gameDir, "mods"), { recursive: true });
+
+  // 1) Overrides (config, kubejs, …) : seulement à l'installation/mise à jour.
+  let overrideMods = new Set();
+  if (isUpdate) {
+    emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
+    try {
+      const zipBuf = Buffer.from(await (await fetch(payload.modpackUrl)).arrayBuffer());
+      overrideMods = await applyOverrides(zipBuf, gameDir, emit);
+    } catch (e) {
+      emit({ type: "log", payload: "Overrides ignorés (" + e.message + ")" });
+    }
+  }
+
+  // 2) Mods : cible = manifeste CF. URL = CDN, ou serveur de pack si bloqué.
+  const targets = [];
+  let blocked = 0;
+  for (const m of payload.mods || []) {
+    if (!m.fileName) continue; // mod non résolu -> on saute
+    const url = m.url || joinUrl(base, "mods/" + m.fileName);
+    if (!m.url) blocked++;
+    targets.push({ fileName: m.fileName, url, size: m.size || 0 });
+  }
+
+  // À télécharger : absent ou taille différente.
+  const toDownload = [];
+  for (const t of targets) {
+    const dest = path.join(gameDir, "mods", t.fileName);
+    let stat = null;
+    try { stat = await fsp.stat(dest); } catch {}
+    if (!stat || (t.size > 0 && stat.size !== t.size)) toDownload.push(t);
+  }
+
+  let done = 0;
+  const total = toDownload.length;
+  if (total) emit({ type: "status", payload: `Téléchargement des mods (${total})…` });
+  const failed = [];
+  await runPool(toDownload, CONCURRENCY, async (t) => {
+    const dest = path.join(gameDir, "mods", t.fileName);
+    try {
+      await downloadTo(t.url, dest);
+    } catch {
+      failed.push(t.fileName);
+      return;
+    }
+    done++;
+    emit({ type: "progress", payload: { type: "mods", task: done, total } });
+  });
+
+  if (failed.length) {
+    const sample = failed.slice(0, 4).join(", ");
+    return {
+      ok: false,
+      reason:
+        `${failed.length} mod(s) introuvable(s) (ex : ${sample}). ` +
+        `Vérifie que le serveur de pack héberge bien les mods bloqués par CurseForge, puis réessaie.`,
+    };
+  }
+
+  // 3) Miroir : supprime les .jar qui ne sont ni du modpack ni des mods perso.
+  const keep = new Set([
+    ...targets.map((t) => t.fileName.toLowerCase()),
+    ...[...overrideMods].map((n) => n.toLowerCase()),
+    ...[...userMods].map((n) => n.toLowerCase()),
+  ]);
+  let removed = 0;
+  for (const jar of await listJars(path.join(gameDir, "mods"))) {
+    if (!keep.has(jar.toLowerCase())) {
+      try { await fsp.unlink(path.join(gameDir, "mods", jar)); removed++; } catch {}
+    }
+  }
+
+  await writeMarker(gameDir, payload.modpackFileId);
+  return {
+    ok: true,
+    modpackFileId: payload.modpackFileId,
+    downloaded: total,
+    removed,
+    fallback: blocked,
+    minecraft: payload.minecraft,
+    forge: payload.forge,
+  };
+}
+
+module.exports = { sync };

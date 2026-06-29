@@ -83,6 +83,7 @@
         </div>
         <button class="nav-item active" data-view="home">Accueil</button>
         <button class="nav-item" data-view="seasons">Saisons</button>
+        <button class="nav-item" data-view="mods">Mods</button>
         <button class="nav-item" data-view="settings">Paramètres</button>
         <div class="sidebar-spacer"></div>
         <div class="pack-info" id="pack-info"></div>
@@ -115,6 +116,17 @@
           <h2>Saisons de RE:CRAFT</h2>
           <p class="view-sub">L'historique des modpacks : un nouveau style de jeu à chaque saison.</p>
           <div class="seasons-grid" id="seasons-grid"></div>
+        </div>
+
+        <!-- Vue Mods -->
+        <div class="view hidden" id="view-mods">
+          <h2>Mes mods</h2>
+          <p class="view-sub">Ajoute tes propres mods client (confort). Ils sont <b>conservés à chaque lancement</b> et ne sont jamais supprimés par les mises à jour du modpack.</p>
+          <div class="mods-actions">
+            <button class="btn" id="usermods-add">+ Ajouter des mods (.jar)</button>
+            <button class="btn ghost" id="usermods-folder">Ouvrir le dossier</button>
+          </div>
+          <div class="usermods-list" id="usermods-list"></div>
         </div>
 
         <!-- Vue Paramètres -->
