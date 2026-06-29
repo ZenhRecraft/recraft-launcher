@@ -9,6 +9,10 @@ dist/
 # Config locale de l'éditeur / Claude Code
 .claude/
 
+# Clé API CurseForge (ne JAMAIS versionner — vit côté serveur uniquement)
+cf_key.txt
+**/cf_key.txt
+
 # ---------------------------------------------------------------------------
 # Contenu du modpack : volumineux (~690 Mo), mods copyrightés et données perso
 # (saves, logs, usercache…). Il vit sur la machine de l'admin + le serveur

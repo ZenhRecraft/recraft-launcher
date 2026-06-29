@@ -37,6 +37,19 @@ const ROOT = path.resolve(process.env.PACK_DIR || path.join(__dirname, "pack"));
 const MANIFEST = path.join(ROOT, "manifest.remote.json");
 const CF_PROJECT_ID = process.env.CF_PROJECT_ID || "1576387";
 
+// Clé API CurseForge : variable d'env CF_API_KEY, sinon fichier cf_key.txt
+// (placé à côté de index.js ou dans pack/). Reste UNIQUEMENT sur le serveur.
+function cfKey() {
+  if (process.env.CF_API_KEY && process.env.CF_API_KEY.trim()) return process.env.CF_API_KEY.trim();
+  for (const p of [path.join(__dirname, "cf_key.txt"), path.join(ROOT, "cf_key.txt")]) {
+    try {
+      const v = fs.readFileSync(p, "utf8").trim();
+      if (v) return v;
+    } catch {}
+  }
+  return "";
+}
+
 const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".jar": "application/java-archive",
@@ -133,8 +146,8 @@ function readZipEntry(buf, targetName) {
 const CF_API = "https://api.curseforge.com";
 
 async function buildCfPayload() {
-  const key = process.env.CF_API_KEY;
-  if (!key) throw new Error("CF_API_KEY non défini");
+  const key = cfKey();
+  if (!key) throw new Error("Clé CurseForge absente (CF_API_KEY ou cf_key.txt)");
   const H = { "x-api-key": key, Accept: "application/json" };
 
   // 1) Projet -> fichier principal (dernière version publiée).
@@ -197,8 +210,8 @@ let cfCache = null; // { fileId, payload }
 let cfBuilding = null;
 
 async function getCfPayload(force) {
-  const key = process.env.CF_API_KEY;
-  if (!key) return { ok: false, error: "CF_API_KEY non défini sur le serveur" };
+  const key = cfKey();
+  if (!key) return { ok: false, error: "Clé CurseForge absente sur le serveur (CF_API_KEY ou cf_key.txt)" };
 
   // Si on a déjà un cache et qu'aucune nouvelle version n'est sortie -> on le sert.
   if (!force && cfCache) {
@@ -353,7 +366,7 @@ server.listen(PORT, HOST, () => {
   console.log("   dossier servi : " + ROOT);
   console.log("   écoute        : http://" + HOST + ":" + PORT);
   console.log("   pack manifest : /manifest.remote.json   (régénérer: /rebuild)");
-  console.log("   proxy CF      : /cf/manifest" + (process.env.CF_API_KEY ? "" : "   [CF_API_KEY NON DÉFINI]"));
+  console.log("   proxy CF      : /cf/manifest" + (cfKey() ? "" : "   [CLÉ CF ABSENTE -> ajoute cf_key.txt]"));
   console.log("================================================");
   if (fs.existsSync(ROOT)) {
     console.log("[manifest] régénération au démarrage…");
@@ -361,7 +374,7 @@ server.listen(PORT, HOST, () => {
   } else {
     console.warn("\n[!] Dossier 'pack' introuvable à côté de index.js — envoie ton dossier pack/.\n");
   }
-  if (process.env.CF_API_KEY) {
+  if (cfKey()) {
     console.log("[cf] préchauffage du manifeste CurseForge…");
     getCfPayload(true).catch(() => {});
   }
