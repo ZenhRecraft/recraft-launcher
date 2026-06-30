@@ -1,16 +1,15 @@
 name: Build launcher (Windows / Linux / macOS)
 
-# Compile le launcher pour les 3 OS.
-# - Lancement manuel ("Actions" -> "Build launcher" -> "Run workflow") :
-#   compile et téléverse les binaires comme artifacts (pas de release).
-# - Au push d'un tag "v*" (ex: v1.1.0) : compile ET publie une Release
-#   (brouillon) sur le dépôt PUBLIC des releases, avec les métadonnées
-#   d'auto-update (latest.yml / latest-linux.yml / latest-mac.yml) que
-#   electron-updater lira chez les joueurs.
+# Au push d'un tag "v*" (ex: v1.1.4) : compile les 3 OS ET publie la Release
+# sur le dépôt PUBLIC des releases, avec les métadonnées d'auto-update
+# (latest.yml / latest-linux.yml / latest-mac.yml) lues par electron-updater.
+# Lancement manuel (workflow_dispatch) : compile seulement (vérification).
 #
-# Pré-requis pour la publication : un secret de dépôt nommé GH_RELEASE_TOKEN
-# (Personal Access Token avec accès en écriture au dépôt
-#  ZenhRecraft/recraft-launcher-releases). Voir MISE-A-JOUR.md.
+# Pré-requis publication : secret de dépôt GH_RELEASE_TOKEN (PAT avec accès en
+# écriture à ZenhRecraft/recraft-launcher-releases). Voir MISE-A-JOUR.md.
+#
+# NB: pas d'étape "upload-artifact" — la distribution se fait par la Release
+# (l'upload-artifact remplissait le quota de stockage Actions pour rien).
 
 on:
   workflow_dispatch: {}
@@ -23,13 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            artifact: "dist/*.exe"
-          - os: ubuntu-latest
-            artifact: "dist/*.AppImage"
-          - os: macos-latest
-            artifact: "dist/*.dmg"
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +41,7 @@ jobs:
             echo "Tag détecté -> build + publication de la release"
             npm run dist -- --publish always
           else
-            echo "Build simple (artifacts only)"
+            echo "Build simple (vérification, pas de publication)"
             npm run dist -- --publish never
           fi
         env:
@@ -56,10 +49,3 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
           # Pas de signature de code (builds non signés).
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: launcher-${{ matrix.os }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: warn
