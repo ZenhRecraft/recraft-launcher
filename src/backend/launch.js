@@ -250,8 +250,10 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "log", payload: s });
   });
   launcher.on("data", (m) => emit({ type: "log", payload: String(m) }));
+  // Barre de progression : UNIQUEMENT 'progress' (compteur de fichiers, monotone).
+  // On IGNORE 'download-status' (octets du fichier en cours) qui ferait repartir
+  // la barre de 0 à 100% à CHAQUE petit fichier -> effet "monte et descend".
   launcher.on("progress", (p) => emit({ type: "progress", payload: normProgress(p) }));
-  launcher.on("download-status", (p) => emit({ type: "progress", payload: normProgress(p) }));
   launcher.on("arguments", () => emit({ type: "status", payload: "Démarrage du jeu…" }));
   launcher.on("close", (code) => emit({ type: "close", payload: code }));
 

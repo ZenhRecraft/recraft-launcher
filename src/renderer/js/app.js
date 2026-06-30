@@ -20,6 +20,15 @@ function fileUrl(relOrAbs) {
 
 function setStatus(text) { $("#status-text").textContent = text || ""; }
 
+// Libellé lisible de la phase de téléchargement (barre de progression).
+const PHASE_LABELS = {
+  mods: "mods", modpack: "modpack",
+  assets: "ressources Minecraft", "assets-copy": "ressources Minecraft",
+  natives: "bibliothèques natives", classes: "bibliothèques", libraries: "bibliothèques",
+  forge: "Forge", client: "client Minecraft",
+};
+function phaseLabel(t) { return PHASE_LABELS[t] || t || "fichiers"; }
+
 function appendLog(line) {
   const log = $("#log");
   log.appendChild(document.createTextNode(line + "\n"));
@@ -575,8 +584,11 @@ function setupLaunch() {
       case "progress": {
         const p = payload || {};
         const total = p.total || 0, task = p.task || 0;
-        if (total > 0) $("#progress-bar").style.width = Math.min(100, (task / total) * 100) + "%";
-        if (p.type) setStatus(`Téléchargement : ${p.type} (${task}/${total})`);
+        if (total > 0) {
+          const pct = Math.min(100, Math.round((task / total) * 100));
+          $("#progress-bar").style.width = pct + "%";
+          setStatus(`Téléchargement — ${phaseLabel(p.type)} ${pct}%`);
+        }
         break;
       }
       case "launched":
