@@ -187,8 +187,42 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 /* ----- Compte + compteur (haut droite) ----- */
 .topright {
   position: fixed; top: 42px; right: 18px; z-index: 20;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
   -webkit-app-region: no-drag;
+}
+
+/* ----- Bouton "Vote de saison" (sous le profil) ----- */
+.vote-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: #fff; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-2));
+  border: 1px solid var(--accent-2);
+  box-shadow: 0 4px 16px rgba(176,38,255,.35), 0 0 0 1px rgba(176,38,255,.35) inset;
+  transform-origin: center;
+  /* Vibre brièvement de temps en temps pour attirer l'œil. */
+  animation: voteWiggle 7s ease-in-out 3s infinite;
+  transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.vote-btn:hover {
+  animation: none; transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 8px 26px rgba(176,38,255,.55); filter: brightness(1.08);
+}
+.vote-btn:active { transform: translateY(0) scale(.99); }
+.vote-btn .vote-icon { font-size: 15px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+
+/* La quasi-totalité du cycle est immobile ; secousse rapide sur ~6% du temps. */
+@keyframes voteWiggle {
+  0%, 82%, 100% { transform: translateX(0) rotate(0); }
+  84% { transform: translateX(-3px) rotate(-3deg); }
+  86% { transform: translateX(3px) rotate(3deg); }
+  88% { transform: translateX(-3px) rotate(-2deg); }
+  90% { transform: translateX(2px) rotate(2deg); }
+  92% { transform: translateX(-1px) rotate(-1deg); }
+  94% { transform: translateX(0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-btn { animation: none; }
 }
 .online-counter {
   display: flex; align-items: center; gap: 6px;

@@ -237,6 +237,20 @@ function setupMods() {
   $("#usermods-folder").onclick = () => window.api.openUserModsDir();
 }
 
+/* --------------------------- Vote de saison ------------------------------ */
+function setupVote() {
+  const url = (CONFIG && CONFIG.content && CONFIG.content.voteUrl) || "";
+  const btn = $("#btn-vote");
+  if (!btn) return;
+  if (url) {
+    btn.classList.remove("hidden");
+    btn.onclick = () => window.api.openExternal(url);
+  } else {
+    btn.classList.add("hidden");
+  }
+  updateToprightReserve();
+}
+
 /* ----------------------------- Réglages ---------------------------- */
 let saveTimer = null;
 
@@ -654,6 +668,7 @@ async function init() {
   setupLaunch();
   setupServerStatus();
   setupMods();
+  setupVote();
   renderNews();
 
   try {

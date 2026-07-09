@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.1.4",
+  "version": "1.1.5",
 
   "minecraft": {
     "version": "1.20.1",
@@ -26,6 +26,7 @@
 
   "content": {
     "slogan": "Bienvenue sur RE:CRAFT Project Infinity",
+    "voteUrl": "https://recraft.fr/polls",
     "news": [
       {
         "title": "Nouvelle saison disponible !",
@@ -61,7 +62,7 @@
     "schedule": [
       { "label": "Propositions de modpacks", "date": "2026-06-21" },
       { "label": "Vote du prochain modpack", "date": "2026-06-28" },
-      { "label": "Fin de la saison 8", "date": "2026-07-11" }
+      { "label": "Fin de la saison 8", "date": "2026-07-25" }
     ],
     "list": [
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
