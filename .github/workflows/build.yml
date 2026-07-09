@@ -22,7 +22,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # macOS retiré : coûte 10x les minutes Actions (déclenchait le blocage
+        # de quota). Public quasi 100% Windows. Ré-ajouter "macos-latest" ici
+        # ponctuellement si un build mac est nécessaire.
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
