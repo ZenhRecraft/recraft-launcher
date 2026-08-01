@@ -25,13 +25,13 @@
   },
 
   "content": {
-    "slogan": "Bienvenue sur RE:CRAFT Project Infinity",
+    "slogan": "Bienvenue sur RE:CRAFT — Saison 9 : SkyFactory 5",
     "voteUrl": "https://recraft.fr/polls",
     "news": [
       {
-        "title": "Nouvelle saison disponible !",
-        "date": "14 juin 2026",
-        "body": "Le modpack a été mis à jour. Cliquez sur JOUER : les mods se synchronisent automatiquement."
+        "title": "Saison 9 : SkyFactory 5 !",
+        "date": "1 août 2026",
+        "body": "La saison 9 débarque avec SkyFactory 5 : skyblock, automatisation, tech et magie. Cliquez sur JOUER : les mods se synchronisent automatiquement."
       },
       {
         "title": "Comment jouer",
@@ -52,17 +52,16 @@
   },
 
   "servers": [
-    { "name": "Re:Craft 1", "address": "play.recraft.fr" },
-    { "name": "Re:Craft 2", "address": "play2.recraft.fr" }
+    { "name": "RE:CRAFT", "address": "play.recraft.fr" }
   ],
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
-    "current": 8,
+    "current": 9,
+    "note": "💡 Propose les modpacks de la prochaine saison sur le canal #proposition du Discord.",
     "schedule": [
-      { "label": "Propositions de modpacks", "date": "2026-06-21" },
-      { "label": "Vote du prochain modpack", "date": "2026-06-28" },
-      { "label": "Fin de la saison 8", "date": "2026-07-25" }
+      { "label": "Vote du prochain modpack", "date": "2026-08-08" },
+      { "label": "Fin de la saison 9", "date": "2026-08-29" }
     ],
     "list": [
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
@@ -72,7 +71,8 @@
       { "n": 5, "name": "ATM9 (All The Mods 9)", "style": "Kitchen-sink géant tech + magie : tous les grands mods réunis, endgame colossal." },
       { "n": 6, "name": "Society Sunlit", "style": "Aventure cozy et communautaire : confort de jeu (QoL), exploration douce et vie collective." },
       { "n": 7, "name": "DeceasedCraft Beta", "style": "Apocalypse zombie : survie hardcore, armes à feu et villes modernes." },
-      { "n": 8, "name": "Project Infinity 0.1", "style": "Kitchen-sink tech lourd (Mekanism, AE2, NuclearCraft, ProjectE) : automatisation et énergie à l'infini." }
+      { "n": 8, "name": "Project Infinity 0.1", "style": "Kitchen-sink tech lourd (Mekanism, AE2, NuclearCraft, ProjectE) : automatisation et énergie à l'infini." },
+      { "n": 9, "name": "SkyFactory 5", "style": "Skyblock culte : pars d'un arbre sur une île vide, transforme les ressources et bâtis une usine automatisée dans le vide (tech + magie)." }
     ]
   },
 

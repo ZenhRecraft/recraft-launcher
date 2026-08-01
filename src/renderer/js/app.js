@@ -165,6 +165,15 @@ function renderCountdown() {
     row.appendChild(pill);
   }
   box.appendChild(row);
+
+  // Note libre (ex : où proposer les modpacks de la prochaine saison).
+  if (s.note) {
+    const note = document.createElement("div");
+    note.className = "countdown-note";
+    note.textContent = s.note;
+    box.appendChild(note);
+  }
+
   box.classList.remove("hidden");
 }
 
@@ -565,13 +574,13 @@ async function startLaunch(serverAddress) {
 
 function setupLaunch() {
   $("#btn-play").onclick = () => startLaunch(null);
-  $("#btn-join").onclick = (e) => { e.stopPropagation(); toggleServerMenu(); };
-  // Ferme le menu de sélection si on clique ailleurs.
-  document.addEventListener("click", (e) => {
-    const menu = $("#server-menu");
-    if (menu.classList.contains("hidden")) return;
-    if (!menu.contains(e.target) && e.target !== $("#btn-join")) hideServerMenu();
-  });
+  // "Rejoindre" : connexion directe au serveur RE:CRAFT (play.recraft.fr).
+  $("#btn-join").onclick = (e) => {
+    e.stopPropagation();
+    const servers = serversList();
+    const addr = servers.length ? servers[0].address : "play.recraft.fr";
+    startLaunch(addr);
+  };
 
   window.api.onLaunchEvent(({ type, payload }) => {
     switch (type) {
@@ -666,7 +675,7 @@ async function init() {
   await loadSettingsUI();
   setupSettingsActions();
   setupLaunch();
-  setupServerStatus();
+  // Compteur "joueurs en ligne" désactivé pour l'instant (à réactiver plus tard).
   setupMods();
   setupVote();
   renderNews();
