@@ -77,8 +77,8 @@ function createWindow() {
 }
 
 /* ------------------------- Mise à jour automatique ----------------------- */
-// Auto-update via electron-updater (dépôt GitHub public des releases). Ne fait
-// rien en développement (pas d'app-update.yml).
+// Auto-update via electron-updater (feed statique hébergé sur recraft.fr). Ne
+// fait rien en développement (pas d'app-update.yml).
 let autoUpdateStarted = false;
 function setupAutoUpdate() {
   if (autoUpdateStarted || !app.isPackaged) return;

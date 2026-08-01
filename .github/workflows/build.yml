@@ -1,15 +1,13 @@
 name: Build launcher (Windows / Linux / macOS)
 
-# Au push d'un tag "v*" (ex: v1.1.4) : compile les 3 OS ET publie la Release
-# sur le dépôt PUBLIC des releases, avec les métadonnées d'auto-update
-# (latest.yml / latest-linux.yml / latest-mac.yml) lues par electron-updater.
-# Lancement manuel (workflow_dispatch) : compile seulement (vérification).
+# Compile le launcher (Windows / Linux). La distribution/auto-update passe
+# désormais par un feed statique hébergé sur recraft.fr (provider electron-
+# builder "generic"), PAS par GitHub. Le provider "generic" ne sait pas
+# publier : on build donc toujours en "--publish never", puis on UPLOAD
+# MANUELLEMENT les fichiers (latest.yml + .exe + .blockmap) sur
+# https://recraft.fr/launcher/. Voir MISE-A-JOUR.md.
 #
-# Pré-requis publication : secret de dépôt GH_RELEASE_TOKEN (PAT avec accès en
-# écriture à ZenhRecraft/recraft-launcher-releases). Voir MISE-A-JOUR.md.
-#
-# NB: pas d'étape "upload-artifact" — la distribution se fait par la Release
-# (l'upload-artifact remplissait le quota de stockage Actions pour rien).
+# NB: pas d'étape "upload-artifact" (quota de stockage Actions).
 
 on:
   workflow_dispatch: {}
@@ -37,18 +35,9 @@ jobs:
       - name: Install dependencies
         run: npm ci || npm install
 
-      - name: Build (+ publish on tags)
+      - name: Build (artefacts uniquement, publication manuelle sur recraft.fr)
         shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "Tag détecté -> build + publication de la release"
-            npm run dist -- --publish always
-          else
-            echo "Build simple (vérification, pas de publication)"
-            npm run dist -- --publish never
-          fi
+        run: npm run dist -- --publish never
         env:
-          # Token d'écriture sur le dépôt PUBLIC des releases (auto-update).
-          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
           # Pas de signature de code (builds non signés).
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

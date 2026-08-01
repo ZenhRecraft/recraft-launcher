@@ -43,15 +43,14 @@
     ],
     "publish": [
       {
-        "provider": "github",
-        "owner": "ZenhRecraft",
-        "repo": "recraft-launcher-releases",
-        "releaseType": "release"
+        "provider": "generic",
+        "url": "https://recraft.fr/launcher/"
       }
     ],
     "win": {
       "target": "nsis",
-      "icon": "theme/assets/icon.ico"
+      "icon": "theme/assets/icon.ico",
+      "artifactName": "Recraft-Launcher-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
