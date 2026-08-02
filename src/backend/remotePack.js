@@ -184,7 +184,7 @@ async function sync(gameDir, remoteCfg, emit) {
     );
   }
 
-  // Suppression dans les dossiers miroir des fichiers absents du manifeste —
+  // Suppression dans les dossiers miroir des fichiers absents du manifeste :
   // SAUF les mods ajoutés manuellement par le joueur (préservés).
   const userModNames = remoteCfg.userModFileNames instanceof Set ? remoteCfg.userModFileNames : new Set();
   let removed = 0;

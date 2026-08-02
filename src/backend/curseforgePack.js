@@ -10,7 +10,7 @@ const AdmZip = require("adm-zip");
  *
  * Le launcher n'a PAS la clé API : il interroge le proxy du serveur de pack
  * (`<base>/cf/manifest`), qui résout le modpack CurseForge et renvoie, pour
- * chaque mod, soit une URL du CDN CurseForge, soit `url:null` (mod bloqué) —
+ * chaque mod, soit une URL du CDN CurseForge, soit `url:null` (mod bloqué) :
  * auquel cas on le récupère sur le serveur de pack (`<base>/mods/<fichier>`).
  *
  * Les `overrides/` (config, kubejs, …) sont extraits du zip du modpack

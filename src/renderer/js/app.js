@@ -1,6 +1,6 @@
 "use strict";
 
-/* Renderer : pilote l'UI. Aucun accès Node direct — tout via window.api. */
+/* Renderer : pilote l'UI. Aucun accès Node direct : tout via window.api. */
 
 const $ = (sel) => document.querySelector(sel);
 let CONFIG = null;
@@ -178,15 +178,25 @@ function renderCountdown() {
 }
 
 /* ------------------------------ Saisons ---------------------------- */
-function renderSeasons() {
+async function renderSeasons() {
   const grid = $("#seasons-grid");
   const s = CONFIG.seasons || {};
   const list = s.list || [];
+  // Temps de jeu par saison (via le launcher) pour le compte connecté.
+  let bySeason = {};
+  try {
+    const st = await window.api.getStats();
+    if (st && st.bySeason) bySeason = st.bySeason;
+  } catch {}
   grid.innerHTML = "";
   // Plus récentes en premier.
   const ordered = [...list].sort((a, b) => (b.n || 0) - (a.n || 0));
   for (const season of ordered) {
     const isCurrent = season.n === s.current;
+    const ms = bySeason[String(season.n)] || 0;
+    const timeHtml = ms > 0
+      ? `<div class="season-playtime">⏱ ${formatPlaytime(ms)} de jeu</div>`
+      : "";
     const card = document.createElement("div");
     card.className = "season-card" + (isCurrent ? " current" : "");
     card.innerHTML =
@@ -194,6 +204,7 @@ function renderSeasons() {
       `<div class="season-info">` +
         `<div class="season-name">${season.name || ""}${isCurrent ? `<span class="season-now">Saison actuelle</span>` : ""}</div>` +
         `<div class="season-style"></div>` +
+        timeHtml +
       `</div>`;
     card.querySelector(".season-style").textContent = season.style || "";
     grid.appendChild(card);
@@ -211,6 +222,7 @@ function setupNav() {
         $("#view-" + v).classList.toggle("hidden", v !== view);
       }
       if (view === "mods") renderUserMods();
+      if (view === "seasons") renderSeasons();
     };
   });
 }
@@ -509,6 +521,7 @@ async function doLogin() {
   try {
     const profile = await window.api.authLogin();
     renderAccount(profile);
+    renderSeasons();
     setStatus("Connecté en tant que " + profile.name);
   } catch (e) {
     $("#device-box").classList.add("hidden");
@@ -610,7 +623,7 @@ function setupLaunch() {
         if (total > 0) {
           const pct = Math.min(100, Math.round((task / total) * 100));
           $("#progress-bar").style.width = pct + "%";
-          setStatus(`Téléchargement — ${phaseLabel(p.type)} ${pct}%`);
+          setStatus(`Téléchargement : ${phaseLabel(p.type)} ${pct}%`);
         }
         break;
       }
@@ -689,7 +702,7 @@ async function init() {
   try { profile = await window.api.authSilent(); }
   catch (e) { appendLog("auth silencieuse: " + (e.message || e)); }
   renderAccount(profile);
-  if (profile) setStatus("Reconnecté en tant que " + profile.name);
+  if (profile) { setStatus("Reconnecté en tant que " + profile.name); renderSeasons(); }
 
   hideSplash(startedAt);
 }

@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Lecteur/écrivain NBT minimal (big-endian, NON compressé) — suffisant pour
+ * Lecteur/écrivain NBT minimal (big-endian, NON compressé) : suffisant pour
  * `servers.dat` (liste des serveurs multijoueur de Minecraft).
  *
  * Représentation JS d'un tag : { type, value }.

@@ -118,7 +118,7 @@ async function launchGame(token, config, emit, options = {}) {
   emit({ type: "status", payload: "Vérification de Java…" });
   let javaExe = findSystemJava17(settings.javaPath);
   if (!javaExe) {
-    emit({ type: "log", payload: "Aucun Java 17 système — utilisation du Java géré par le launcher." });
+    emit({ type: "log", payload: "Aucun Java 17 système : utilisation du Java géré par le launcher." });
     javaExe = await javaManager.ensureJava17(emit);
   }
   emit({ type: "log", payload: "Java 17 : " + javaExe });
@@ -140,11 +140,11 @@ async function launchGame(token, config, emit, options = {}) {
       emit({
         type: "log",
         payload:
-          `Modpack CurseForge synchronisé — ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)` +
+          `Modpack CurseForge synchronisé : ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)` +
           (r.fallback ? `, ${r.fallback} via serveur de pack` : ""),
       });
     } else {
-      emit({ type: "log", payload: `CurseForge indisponible (${r.reason}) — bascule sur le serveur de pack.` });
+      emit({ type: "log", payload: `CurseForge indisponible (${r.reason}) : bascule sur le serveur de pack.` });
     }
   }
 
@@ -154,7 +154,7 @@ async function launchGame(token, config, emit, options = {}) {
       synced = true;
       emit({
         type: "log",
-        payload: `Modpack v${r.packVersion} — ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)`,
+        payload: `Modpack v${r.packVersion} : ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)`,
       });
     } else {
       emit({ type: "log", payload: `Serveur de modpack injoignable (${r.reason}).` });
@@ -265,7 +265,7 @@ async function launchGame(token, config, emit, options = {}) {
   if (!child) {
     throw new Error(
       "Échec du démarrage du jeu" +
-        (lastDebug ? " — détail : " + lastDebug : ". Consulte les logs ci-dessous.")
+        (lastDebug ? ". Détail : " + lastDebug : ". Consulte les logs ci-dessous.")
     );
   }
 

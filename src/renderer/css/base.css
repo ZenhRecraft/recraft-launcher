@@ -1,5 +1,5 @@
 /* =========================================================================
-   base.css — structure du launcher.
+   base.css : structure du launcher.
    NE PAS éditer pour changer le look : utilisez theme/theme.css.
    Toutes les couleurs/typos passent par des variables CSS surchargeables.
    ========================================================================= */
@@ -313,7 +313,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .hidden { display: none; }
 
 /* =========================================================================
-   v1.1 — animations, saisons, profil, MAJ, compteur joueurs, communauté
+   v1.1 : animations, saisons, profil, MAJ, compteur joueurs, communauté
    ========================================================================= */
 
 /* ----- Transitions générales (survols agréables) ----- */
@@ -483,6 +483,12 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .season-name { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .season-now { font-family: var(--font); font-size: 10px; font-weight: 700; color: #fff; background: var(--accent); padding: 2px 7px; border-radius: 20px; letter-spacing: .3px; }
 .season-style { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+.season-playtime {
+  margin-top: 8px; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 700; color: var(--accent-2);
+  background: rgba(176,38,255,.10); border: 1px solid var(--accent-deep);
+  padding: 3px 9px; border-radius: 20px;
+}
 
 /* ----- Indicateur d'enregistrement auto ----- */
 .saved-hint { color: var(--accent-2); font-size: 12px; opacity: 0; transition: opacity .25s ease; }
@@ -518,10 +524,10 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .stat-label { font-size: 11px; color: var(--text-dim); line-height: 1.35; }
 
 /* =========================================================================
-   v1.1.2 — multi-serveur, compteur global, menu de sélection, retouches
+   v1.1.2 : multi-serveur, compteur global, menu de sélection, retouches
    ========================================================================= */
 
-/* Icône "réduire" dessinée en CSS (remplace le caractère —) */
+/* Icône "réduire" dessinée en CSS (remplace l ancien tiret) */
 .ico-min { display: inline-block; width: 11px; height: 2px; border-radius: 2px; background: currentColor; vertical-align: middle; }
 
 /* Lien du bandeau de mise à jour : simple texte souligné (plus de pavé/forme) */

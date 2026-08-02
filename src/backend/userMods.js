@@ -7,7 +7,7 @@ const paths = require("./paths");
 
 /**
  * Mods ajoutés MANUELLEMENT par le joueur (mods client de confort).
- * Stockés dans %APPDATA%/RecraftLauncher/usermods/ — JAMAIS supprimés par la
+ * Stockés dans %APPDATA%/RecraftLauncher/usermods/ : JAMAIS supprimés par la
  * synchro du modpack. Fusionnés dans l'instance à chaque lancement.
  *
  * Sur le disque : "mon-mod.jar" = activé, "mon-mod.jar.disabled" = désactivé.
