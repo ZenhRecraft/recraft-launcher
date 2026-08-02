@@ -5,7 +5,7 @@ name: Build launcher (Windows / Linux / macOS)
 # builder "generic"), PAS par GitHub. Le provider "generic" ne sait pas
 # publier : on build donc toujours en "--publish never", puis on UPLOAD
 # MANUELLEMENT les fichiers (latest.yml + .exe + .blockmap) sur
-# https://recraft.fr/launcher/. Voir MISE-A-JOUR.md.
+# https://recraft.fr/telechargements/. Voir MISE-A-JOUR.md.
 #
 # NB: pas d'étape "upload-artifact" (quota de stockage Actions).
 
