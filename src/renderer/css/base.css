@@ -143,19 +143,6 @@ input { font-family: inherit; }
 .news-card .date { font-size: 11px; color: var(--text-dim); margin-bottom: 8px; }
 .news-card p { font-size: 14px; color: var(--text-dim); line-height: 1.55; }
 
-/* ----- Cartes à télécharger ----- */
-.maps-section { margin-bottom: 22px; max-width: 720px; }
-.maps-list { display: flex; flex-direction: column; gap: 10px; }
-.map-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 12px 16px; backdrop-filter: blur(6px);
-}
-.map-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.map-name { font-size: 14px; font-weight: 700; color: var(--text); }
-.map-size { font-size: 12px; color: var(--text-dim); }
-.map-dl { white-space: nowrap; }
-
 /* ----- Paramètres ----- */
 #view-settings h2 {
   margin-bottom: 22px; font-family: var(--font-title); font-size: 16px;

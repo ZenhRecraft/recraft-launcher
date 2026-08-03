@@ -18,7 +18,6 @@ contextBridge.exposeInMainWorld("api", {
   getServerStatus: () => ipcRenderer.invoke("server:status"),
   getNews: () => ipcRenderer.invoke("news:get"),
   getStats: () => ipcRenderer.invoke("stats:get"),
-  getMaps: () => ipcRenderer.invoke("maps:get"),
   appVersion: () => ipcRenderer.invoke("app:version"),
 
   // Réglages
