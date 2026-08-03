@@ -767,7 +767,7 @@ async function init() {
   await loadSettingsUI();
   setupSettingsActions();
   setupLaunch();
-  // Compteur "joueurs en ligne" désactivé pour l'instant (à réactiver plus tard).
+  setupServerStatus();
   setupMods();
   setupVote();
   setupVoteReward();

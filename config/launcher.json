@@ -87,6 +87,11 @@
     { "name": "RE:CRAFT", "address": "play.recraft.fr" }
   ],
 
+  "statusServers": [
+    { "_comment": "Serveurs pingués pour le compteur de joueurs (somme). Distincts du lobby ci-dessus. Adresse au format hote:port.", "name": "Serveur 1", "address": "s1.recraft.fr:25567" },
+    { "name": "Serveur 2", "address": "s2.recraft.fr:25568" }
+  ],
+
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
     "current": 9,

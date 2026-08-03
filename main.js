@@ -218,7 +218,10 @@ ipcMain.handle("counter:get", async () => {
 // Renvoie le total (somme) + le détail par serveur, pour l'affichage + le survol.
 ipcMain.handle("server:status", async () => {
   const config = configStore.load();
-  const servers = configStore.serversOf(config);
+  // Compteur : on pingue statusServers (s1/s2) si défini, sinon la liste des serveurs.
+  const servers = (Array.isArray(config.statusServers) && config.statusServers.length)
+    ? config.statusServers.filter((s) => s && s.address)
+    : configStore.serversOf(config);
   if (!servers.length) return null;
 
   const results = await Promise.all(
@@ -339,7 +342,8 @@ function gameEmit({ type, payload }) {
     if (currentProfile) stats.recordLaunch(currentProfile.uuid, currentProfile.name);
   } else if (type === "close") {
     if (currentProfile && sessionStart) {
-      stats.recordSession(currentProfile.uuid, Date.now() - sessionStart);
+      const season = config.seasons && config.seasons.current;
+      stats.recordSession(currentProfile.uuid, Date.now() - sessionStart, season);
     }
     sessionStart = 0;
     gameRunning = false;
