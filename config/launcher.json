@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.2.1",
+  "version": "1.2.2",
 
   "minecraft": {
     "version": "1.20.1",
@@ -48,6 +48,13 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.2.2",
+      "date": "3 août 2026",
+      "changes": [
+        "Correction d'une erreur à la fermeture du jeu"
+      ]
+    },
     {
       "version": "1.2.1",
       "date": "3 août 2026",

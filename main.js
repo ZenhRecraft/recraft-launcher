@@ -342,7 +342,8 @@ function gameEmit({ type, payload }) {
     if (currentProfile) stats.recordLaunch(currentProfile.uuid, currentProfile.name);
   } else if (type === "close") {
     if (currentProfile && sessionStart) {
-      const season = config.seasons && config.seasons.current;
+      let season;
+      try { season = (configStore.load().seasons || {}).current; } catch {}
       stats.recordSession(currentProfile.uuid, Date.now() - sessionStart, season);
     }
     sessionStart = 0;
