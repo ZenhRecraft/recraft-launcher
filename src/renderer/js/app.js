@@ -211,6 +211,30 @@ async function renderSeasons() {
   }
 }
 
+/* --------------------------- Notes de version ---------------------- */
+function renderPatchNotes() {
+  const box = $("#patchnotes-list");
+  const notes = (CONFIG && CONFIG.patchNotes) || [];
+  box.innerHTML = "";
+  if (!notes.length) {
+    box.innerHTML = `<p class="empty">Aucune note de version pour le moment.</p>`;
+    return;
+  }
+  for (const n of notes) {
+    const card = document.createElement("div");
+    card.className = "patchnote-card";
+    const changes = (n.changes || []).map((c) => `<li></li>`).join("");
+    card.innerHTML =
+      `<div class="pn-head"><span class="pn-version">v${n.version || ""}</span>` +
+      `<span class="pn-date">${n.date || ""}</span></div>` +
+      `<ul class="pn-changes">${changes}</ul>`;
+    // Texte injecté via textContent pour éviter toute interprétation HTML.
+    const lis = card.querySelectorAll(".pn-changes li");
+    (n.changes || []).forEach((c, i) => { if (lis[i]) lis[i].textContent = c; });
+    box.appendChild(card);
+  }
+}
+
 /* ----------------------------- Navigation -------------------------- */
 function setupNav() {
   document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -218,11 +242,12 @@ function setupNav() {
       document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const view = btn.dataset.view;
-      for (const v of ["home", "seasons", "mods", "settings"]) {
+      for (const v of ["home", "seasons", "patchnotes", "mods", "settings"]) {
         $("#view-" + v).classList.toggle("hidden", v !== view);
       }
       if (view === "mods") renderUserMods();
       if (view === "seasons") renderSeasons();
+      if (view === "patchnotes") renderPatchNotes();
     };
   });
 }
@@ -262,6 +287,20 @@ function setupMods() {
 function setupVote() {
   const url = (CONFIG && CONFIG.content && CONFIG.content.voteUrl) || "";
   const btn = $("#btn-vote");
+  if (!btn) return;
+  if (url) {
+    btn.classList.remove("hidden");
+    btn.onclick = () => window.api.openExternal(url);
+  } else {
+    btn.classList.add("hidden");
+  }
+  updateToprightReserve();
+}
+
+/* ------------------------- Vote (récompense) ----------------------------- */
+function setupVoteReward() {
+  const url = (CONFIG && CONFIG.content && CONFIG.content.voteRewardUrl) || "";
+  const btn = $("#btn-vote-reward");
   if (!btn) return;
   if (url) {
     btn.classList.remove("hidden");
@@ -415,6 +454,45 @@ function formatDate(ts) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// Badges calculés à partir des stats locales (temps de jeu, sessions, saisons).
+function computeBadges(stats) {
+  const hours = (stats.playtimeMs || 0) / 3600000;
+  const launches = stats.launches || 0;
+  const bySeason = stats.bySeason || {};
+  const seasonsPlayed = Object.values(bySeason).filter((ms) => ms > 0).length;
+  const s8 = bySeason["8"] || 0;
+  const s9 = bySeason["9"] || 0;
+  return [
+    { icon: "👋", name: "Bienvenue", desc: "Lancer le jeu une fois", earned: launches >= 1 },
+    { icon: "🌱", name: "Explorateur", desc: "1 h de jeu", earned: hours >= 1 },
+    { icon: "⛏️", name: "Habitué", desc: "10 h de jeu", earned: hours >= 10 },
+    { icon: "🔥", name: "Vétéran", desc: "50 h de jeu", earned: hours >= 50 },
+    { icon: "👑", name: "Légende", desc: "100 h de jeu", earned: hours >= 100 },
+    { icon: "🗓️", name: "Fidèle", desc: "Jouer sur 2 saisons", earned: seasonsPlayed >= 2 },
+    { icon: "🏭", name: "Bâtisseur S9", desc: "Jouer à SkyFactory 5", earned: s9 > 0 },
+    { icon: "♾️", name: "Ancien S8", desc: "Avoir joué à Project Infinity", earned: s8 > 0 },
+    { icon: "🎯", name: "Assidu", desc: "25 sessions lancées", earned: launches >= 25 },
+  ];
+}
+
+function renderBadges(stats) {
+  const box = $("#profile-badges");
+  if (!box) return;
+  const badges = computeBadges(stats || {});
+  box.innerHTML = "";
+  for (const b of badges) {
+    const el = document.createElement("div");
+    el.className = "badge " + (b.earned ? "earned" : "locked");
+    el.title = b.desc;
+    el.innerHTML = `<span class="badge-icon">${b.icon}</span><span class="badge-name"></span>`;
+    el.querySelector(".badge-name").textContent = b.name;
+    box.appendChild(el);
+  }
+  const earned = badges.filter((b) => b.earned).length;
+  const title = $(".profile-badges-title");
+  if (title) title.textContent = `Badges (${earned}/${badges.length})`;
+}
+
 async function openProfile() {
   const box = $("#profile-box");
   let s = null;
@@ -435,6 +513,7 @@ async function openProfile() {
     `<div class="stat-tile"><div class="stat-value">${t.value}</div><div class="stat-label">${t.label}</div></div>`
   ).join("");
 
+  renderBadges(stats);
   box.classList.remove("hidden");
 }
 
@@ -691,6 +770,7 @@ async function init() {
   // Compteur "joueurs en ligne" désactivé pour l'instant (à réactiver plus tard).
   setupMods();
   setupVote();
+  setupVoteReward();
   renderNews();
 
   try {

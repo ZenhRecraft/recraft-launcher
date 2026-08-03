@@ -224,6 +224,42 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 @media (prefers-reduced-motion: reduce) {
   .vote-btn { animation: none; }
 }
+/* Bouton "Voter (récompense)" : ton doré pour le distinguer du vote de saison. */
+.reward-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: #201400; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(90deg, #b8860b, #f0b429, #ffd76a);
+  border: 1px solid #ffd76a; box-shadow: 0 4px 16px rgba(240,180,41,.32);
+  transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.reward-btn:hover { transform: translateY(-1px) scale(1.03); box-shadow: 0 8px 26px rgba(240,180,41,.5); filter: brightness(1.06); }
+.reward-btn:active { transform: translateY(0) scale(.99); }
+.reward-btn .vote-icon { font-size: 15px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
+
+/* Notes de version */
+.patchnotes-list { display: flex; flex-direction: column; gap: 14px; max-width: 720px; }
+.patchnote-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px; backdrop-filter: blur(6px);
+}
+.pn-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.pn-version { font-family: var(--font-title); font-size: 13px; color: var(--accent-2); }
+.pn-date { font-size: 11px; color: var(--text-dim); }
+.pn-changes { margin: 0; padding-left: 18px; }
+.pn-changes li { font-size: 13.5px; color: var(--text-dim); line-height: 1.6; }
+
+/* Badges du profil */
+.profile-badges-title { margin-top: 16px; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--accent-2); letter-spacing: .3px; }
+.profile-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border-radius: 20px; font-size: 12px; border: 1px solid var(--border); background: rgba(0,0,0,.25);
+}
+.badge.earned { border-color: var(--accent); background: rgba(176,38,255,.14); color: var(--text); }
+.badge.locked { opacity: .4; filter: grayscale(.7); }
+.badge-icon { font-size: 14px; }
+
 .online-counter {
   display: flex; align-items: center; gap: 6px;
   padding: 7px 12px; border-radius: 20px;

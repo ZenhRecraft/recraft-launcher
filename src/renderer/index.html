@@ -64,6 +64,8 @@
           </div>
         </div>
         <div class="profile-stats" id="profile-stats"></div>
+        <div class="profile-badges-title">Badges</div>
+        <div class="profile-badges" id="profile-badges"></div>
       </div>
     </div>
 
@@ -74,6 +76,9 @@
       </div>
       <button class="vote-btn hidden" id="btn-vote" title="Voter pour le prochain modpack">
         <span class="vote-icon">🗳️</span> Vote de saison
+      </button>
+      <button class="reward-btn hidden" id="btn-vote-reward" title="Voter pour le serveur et gagner des récompenses en jeu">
+        <span class="vote-icon">🎁</span> Voter (récompense)
       </button>
     </div>
 
@@ -86,6 +91,7 @@
         </div>
         <button class="nav-item active" data-view="home">Accueil</button>
         <button class="nav-item" data-view="seasons">Saisons</button>
+        <button class="nav-item" data-view="patchnotes">Nouveautés</button>
         <button class="nav-item" data-view="mods">Mods</button>
         <button class="nav-item" data-view="settings">Paramètres</button>
         <div class="sidebar-spacer"></div>
@@ -119,6 +125,13 @@
           <h2>Saisons de RE:CRAFT</h2>
           <p class="view-sub">L'historique des modpacks : un nouveau style de jeu à chaque saison.</p>
           <div class="seasons-grid" id="seasons-grid"></div>
+        </div>
+
+        <!-- Vue Nouveautés (patch notes) -->
+        <div class="view hidden" id="view-patchnotes">
+          <h2>Nouveautés</h2>
+          <p class="view-sub">L'historique des mises à jour du launcher.</p>
+          <div class="patchnotes-list" id="patchnotes-list"></div>
         </div>
 
         <!-- Vue Mods -->
