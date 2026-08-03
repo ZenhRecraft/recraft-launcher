@@ -247,6 +247,25 @@ ipcMain.handle("server:status", async () => {
   return { servers: results, total };
 });
 
+/* ------------------------------- Cartes ---------------------------------- */
+// Cartes téléchargeables (une par serveur/saison). Source distante (maps.json)
+// prioritaire pour ajouter des cartes SANS reconstruire le launcher.
+ipcMain.handle("maps:get", async () => {
+  const config = configStore.load();
+  const mapsCfg = config.maps || {};
+  if (mapsCfg.url) {
+    try {
+      const res = await fetch(mapsCfg.url, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) return data;
+        if (data && Array.isArray(data.list)) return data.list;
+      }
+    } catch {}
+  }
+  return Array.isArray(mapsCfg.list) ? mapsCfg.list : [];
+});
+
 /* ----------------------------- Actualités -------------------------------- */
 ipcMain.handle("news:get", async () => {
   const config = configStore.load();

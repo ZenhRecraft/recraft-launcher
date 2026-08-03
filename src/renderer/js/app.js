@@ -139,6 +139,40 @@ async function renderNews() {
   }
 }
 
+/* ------------------------------ Cartes ----------------------------- */
+async function renderMaps() {
+  const section = $("#maps-section");
+  const box = $("#maps-list");
+  let maps = [];
+  try { maps = await window.api.getMaps(); } catch {}
+  if (!maps || !maps.length) { section.classList.add("hidden"); return; }
+  box.innerHTML = "";
+  for (const m of maps) {
+    const row = document.createElement("div");
+    row.className = "map-row";
+    const info = document.createElement("div");
+    info.className = "map-info";
+    const name = document.createElement("span");
+    name.className = "map-name";
+    name.textContent = m.name || "Carte";
+    info.appendChild(name);
+    if (m.size) {
+      const sz = document.createElement("span");
+      sz.className = "map-size";
+      sz.textContent = m.size;
+      info.appendChild(sz);
+    }
+    const btn = document.createElement("button");
+    btn.className = "btn map-dl";
+    btn.textContent = "⬇ Télécharger";
+    btn.disabled = !m.url;
+    btn.onclick = () => { if (m.url) window.api.openExternal(m.url); };
+    row.append(info, btn);
+    box.appendChild(row);
+  }
+  section.classList.remove("hidden");
+}
+
 /* --------------------------- Compte à rebours ---------------------- */
 function renderCountdown() {
   const box = $("#countdown");
@@ -772,6 +806,7 @@ async function init() {
   setupVote();
   setupVoteReward();
   renderNews();
+  renderMaps();
 
   try {
     const v = await window.api.appVersion();

@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.2.0",
+  "version": "1.2.1",
 
   "minecraft": {
     "version": "1.20.1",
@@ -49,6 +49,17 @@
 
   "patchNotes": [
     {
+      "version": "1.2.1",
+      "date": "3 août 2026",
+      "changes": [
+        "Onglet Nouveautés (notes de version)",
+        "Badges de profil (temps de jeu, sessions, saisons)",
+        "Bouton Voter (récompense)",
+        "Compteur de joueurs en ligne (serveur 1 + serveur 2)",
+        "Téléchargement des cartes de la saison"
+      ]
+    },
+    {
       "version": "1.2.0",
       "date": "2 août 2026",
       "changes": [
@@ -91,6 +102,12 @@
     { "_comment": "Serveurs pingués pour le compteur de joueurs (somme). Distincts du lobby ci-dessus. Adresse au format hote:port.", "name": "Serveur 1", "address": "s1.recraft.fr:25567" },
     { "name": "Serveur 2", "address": "s2.recraft.fr:25568" }
   ],
+
+  "maps": {
+    "_comment": "Cartes téléchargeables (une par serveur). 'url' pointe vers un maps.json distant [{name,url,size}] modifiable sans reconstruire le launcher. 'list' sert de secours local.",
+    "url": "https://recraft.fr/telechargements/maps.json",
+    "list": []
+  },
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
