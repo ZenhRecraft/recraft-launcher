@@ -68,6 +68,12 @@ function daysLabel(n) {
   return `Dans ${n} jours`;
 }
 
+function formatFRDayMonth(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d)) return dateStr;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
 /* --------------------------- Application thème --------------------- */
 function applyTheme(themeCss) {
   const t = CONFIG.theme || {};
@@ -85,7 +91,15 @@ function applyContent() {
   $("#titlebar-title").textContent = CONFIG.appName || "Recraft Launcher";
   $("#brand-name").textContent = CONFIG.serverName || "Recraft";
   document.title = CONFIG.appName || "Recraft Launcher";
-  $("#slogan").textContent = c.slogan || "";
+
+  // Slogan : la première ligne est le titre, les suivantes le sous-titre.
+  const sloganLines = String(c.slogan || "").split("\n").filter((l) => l.trim());
+  $("#slogan").textContent = sloganLines[0] || "";
+  const sub = $("#slogan-sub");
+  if (sub) {
+    sub.textContent = sloganLines.slice(1).join(" ");
+    sub.classList.toggle("hidden", sloganLines.length < 2);
+  }
 
   // Bannière communauté (image locale)
   const comm = $("#community");
@@ -155,19 +169,47 @@ function renderCountdown() {
   const row = document.createElement("div");
   row.className = "countdown-row";
   for (const item of schedule) {
-    const n = daysUntil(item.date);
+    // Échéance simple (date) ou période (date + endDate).
+    const start = daysUntil(item.date);
+    const end = item.endDate ? daysUntil(item.endDate) : null;
+    let days, dateTxt, soon, past;
+    if (end !== null) {
+      if (start !== null && start > 0) days = daysLabel(start);
+      else if (end >= 0) days = "En cours";
+      else days = "Terminé";
+      dateTxt = `Du ${formatFRDayMonth(item.date)} au ${formatFR(item.endDate)}`;
+      soon = (start !== null && start >= 0 && start <= 3) || (start !== null && start <= 0 && end >= 0);
+      past = end < 0;
+    } else {
+      days = daysLabel(start);
+      dateTxt = formatFR(item.date);
+      soon = start !== null && start >= 0 && start <= 3;
+      past = start !== null && start < 0;
+    }
     const pill = document.createElement("div");
-    pill.className = "cd-pill" + (n !== null && n >= 0 && n <= 3 ? " soon" : "") + (n !== null && n < 0 ? " past" : "");
+    pill.className = "cd-pill" + (soon ? " soon" : "") + (past ? " past" : "");
     pill.innerHTML =
-      `<div class="cd-days">${daysLabel(n)}</div>` +
+      `<div class="cd-days">${days}</div>` +
       `<div class="cd-label">${item.label || ""}</div>` +
-      `<div class="cd-date">${formatFR(item.date)}</div>`;
+      `<div class="cd-date">${dateTxt}</div>`;
     row.appendChild(pill);
   }
   box.appendChild(row);
 
-  // Note libre (ex : où proposer les modpacks de la prochaine saison).
-  if (s.note) {
+  // Bloc proposition de modpack (texte + bouton) ou note libre.
+  if (s.proposal && s.proposal.url) {
+    const wrap = document.createElement("div");
+    wrap.className = "countdown-note propose";
+    const txt = document.createElement("span");
+    txt.className = "propose-text";
+    txt.textContent = s.proposal.text || "";
+    const btn = document.createElement("button");
+    btn.className = "propose-btn";
+    btn.textContent = s.proposal.label || "Proposer un modpack";
+    btn.onclick = () => window.api.openExternal(s.proposal.url);
+    wrap.append(txt, btn);
+    box.appendChild(wrap);
+  } else if (s.note) {
     const note = document.createElement("div");
     note.className = "countdown-note";
     note.textContent = s.note;

@@ -1,23 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#160d22"/>
-      <stop offset="0.5" stop-color="#1d1030"/>
-      <stop offset="1" stop-color="#0c0814"/>
+      <stop offset="0" stop-color="#0e0e24"/>
+      <stop offset="0.5" stop-color="#14142f"/>
+      <stop offset="1" stop-color="#090914"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.72" cy="0.2" r="0.7">
-      <stop offset="0" stop-color="#b026ff" stop-opacity="0.30"/>
-      <stop offset="1" stop-color="#b026ff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#6d28d9" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#6d28d9" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glow2" cx="0.2" cy="0.95" r="0.6">
-      <stop offset="0" stop-color="#7d1fb8" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#7d1fb8" stop-opacity="0"/>
+      <stop offset="0" stop-color="#4c1d95" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#4c1d95" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow3" cx="0.12" cy="0.35" r="0.4">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1600" height="900" fill="url(#g)"/>
   <rect width="1600" height="900" fill="url(#glow)"/>
   <rect width="1600" height="900" fill="url(#glow2)"/>
-  <g fill="#b026ff" opacity="0.05">
+  <rect width="1600" height="900" fill="url(#glow3)"/>
+  <g fill="#8b5cf6" opacity="0.05">
     <rect x="120" y="600" width="120" height="120"/>
     <rect x="240" y="640" width="120" height="120"/>
     <rect x="360" y="600" width="120" height="120"/>
@@ -26,5 +31,5 @@
     <rect x="1440" y="660" width="120" height="120"/>
   </g>
   <text x="800" y="480" font-family="monospace" font-size="150" font-weight="800"
-        fill="#b026ff" fill-opacity="0.045" text-anchor="middle" letter-spacing="8">RE:CRAFT</text>
+        fill="#8b5cf6" fill-opacity="0.045" text-anchor="middle" letter-spacing="8">RE:CRAFT</text>
 </svg>
