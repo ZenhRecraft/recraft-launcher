@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.2.2",
+  "version": "1.3.0",
 
   "minecraft": {
     "version": "1.20.1",
@@ -58,6 +58,16 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.3.0",
+      "date": "17 août 2026",
+      "changes": [
+        "Nouveau design aligné sur le site recraft.fr (palette violet et or, polices Sora et Nunito)",
+        "Bouton Proposer un modpack vers la page de proposition du site",
+        "Compte à rebours : gestion des périodes (vote de la saison 10 du 17 au 23 août)",
+        "Actualités de fin de saison 9"
+      ]
+    },
     {
       "version": "1.2.2",
       "date": "3 août 2026",

@@ -291,7 +291,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   background: rgba(139,92,246,.1); color: var(--text); font-size: 13px; font-weight: 700;
   backdrop-filter: blur(8px);
 }
-.btn:hover { border-color: var(--accent); background: rgba(139,92,246,.2); box-shadow: 0 8px 26px rgba(109,40,217,.3); }
+/* :not(.btn-play) : le bouton JOUER garde son fond or au survol (règle dédiée plus bas). */
+.btn:not(.btn-play):hover { border-color: var(--accent); background: rgba(139,92,246,.2); box-shadow: 0 8px 26px rgba(109,40,217,.3); }
 .btn.ghost { background: transparent; }
 .btn-sm { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
   background: rgba(139,92,246,.1); color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -516,8 +517,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   transition: background-color .18s ease, border-color .18s ease, color .18s ease,
               transform .18s ease, box-shadow .22s ease, opacity .2s ease;
 }
-.btn:hover { transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
+.btn:not(.btn-play):hover { transform: translateY(-1px); }
+.btn:not(.btn-play):active { transform: translateY(0); }
 .btn-sm:hover { border-color: var(--accent); background: rgba(109,40,217,.35); }
 .nav-item { position: relative; }
 .nav-item:hover { transform: translateX(2px); }
