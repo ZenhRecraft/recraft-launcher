@@ -38,15 +38,15 @@ const MANIFEST = path.join(ROOT, "manifest.remote.json");
 const CF_PROJECT_ID = process.env.CF_PROJECT_ID || "1576387";
 
 // Clé API CurseForge : variable d'env CF_API_KEY, sinon fichier cf_key.txt
-// (placé à côté de index.js ou dans pack/). Reste UNIQUEMENT sur le serveur.
+// placé À CÔTÉ de index.js. Reste UNIQUEMENT sur le serveur.
+// IMPORTANT : ne JAMAIS lire la clé depuis ROOT (le dossier servi en HTTP),
+// sinon elle serait téléchargeable via /cf_key.txt.
 function cfKey() {
   if (process.env.CF_API_KEY && process.env.CF_API_KEY.trim()) return process.env.CF_API_KEY.trim();
-  for (const p of [path.join(__dirname, "cf_key.txt"), path.join(ROOT, "cf_key.txt")]) {
-    try {
-      const v = fs.readFileSync(p, "utf8").trim();
-      if (v) return v;
-    } catch {}
-  }
+  try {
+    const v = fs.readFileSync(path.join(__dirname, "cf_key.txt"), "utf8").trim();
+    if (v) return v;
+  } catch {}
   return "";
 }
 
@@ -90,21 +90,28 @@ function httpsJson(url, { method = "GET", headers = {}, body = null } = {}) {
   });
 }
 
-function httpsBuffer(url) {
+// Plafond de taille (défaut 600 Mo) : évite qu'une réponse anormalement grosse
+// n'épuise la mémoire du serveur.
+function httpsBuffer(url, maxBytes = 600 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
-    https
+    const r = https
       .get({ hostname: u.hostname, path: u.pathname + u.search }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
-          return resolve(httpsBuffer(res.headers.location));
+          return resolve(httpsBuffer(res.headers.location, maxBytes));
         }
         if (res.statusCode !== 200) { res.resume(); return reject(new Error("HTTP " + res.statusCode)); }
         const chunks = [];
-        res.on("data", (c) => chunks.push(c));
+        let total = 0;
+        res.on("data", (c) => {
+          total += c.length;
+          if (total > maxBytes) { res.destroy(); reject(new Error("réponse trop volumineuse")); return; }
+          chunks.push(c);
+        });
         res.on("end", () => resolve(Buffer.concat(chunks)));
-      })
-      .on("error", reject);
+      });
+    r.on("error", reject);
   });
 }
 
@@ -208,6 +215,11 @@ async function buildCfPayload() {
 
 let cfCache = null; // { fileId, payload }
 let cfBuilding = null;
+let cfLastCheck = 0; // dernière vérification de version auprès de CurseForge
+
+// Durée min. entre deux appels CurseForge pour vérifier la version (anti quota-
+// drain) : dans cette fenêtre, on sert le cache sans rappeler CF.
+const CF_CHECK_TTL = 60000;
 
 async function getCfPayload(force) {
   const key = cfKey();
@@ -215,10 +227,14 @@ async function getCfPayload(force) {
 
   // Si on a déjà un cache et qu'aucune nouvelle version n'est sortie -> on le sert.
   if (!force && cfCache) {
+    // Anti quota-drain : ne rappelle CF que si le dernier check date de plus de
+    // CF_CHECK_TTL. Sinon on sert directement le cache (fraîcheur < 60 s).
+    if (Date.now() - cfLastCheck < CF_CHECK_TTL) return cfCache.payload;
     try {
       const proj = await httpsJson(`${CF_API}/v1/mods/${CF_PROJECT_ID}`, {
         headers: { "x-api-key": key, Accept: "application/json" },
       });
+      cfLastCheck = Date.now();
       if (proj.data && proj.data.mainFileId === cfCache.fileId) return cfCache.payload;
     } catch {
       return cfCache.payload; // CF injoignable -> on sert le cache
@@ -325,6 +341,10 @@ async function rebuildManifest() {
 }
 
 /* ------------------------------ Serveur HTTP ----------------------------- */
+// Anti-spam sur les routes coûteuses (protège le quota API et le CPU/disque).
+let lastForcedCf = 0;
+let lastRebuild = 0;
+
 const server = http.createServer(async (req, res) => {
   let urlPath;
   try { urlPath = decodeURIComponent(req.url.split("?")[0]); }
@@ -332,15 +352,27 @@ const server = http.createServer(async (req, res) => {
 
   // Proxy CurseForge.
   if (urlPath === "/cf/manifest") {
-    const force = /[?&]refresh\b/.test(req.url);
+    let force = /[?&]refresh\b/.test(req.url);
+    // Le forçage n'est honoré qu'une fois toutes les 30 s (évite qu'un client
+    // ne boucle sur ?refresh pour vider le quota CurseForge et la bande passante).
+    if (force) {
+      if (Date.now() - lastForcedCf < 30000) force = false;
+      else lastForcedCf = Date.now();
+    }
     const p = await getCfPayload(force);
     res.writeHead(p && p.ok ? 200 : 503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" });
     res.end(JSON.stringify(p));
     return;
   }
 
-  // Régénération du manifeste du pack à la demande.
+  // Régénération du manifeste du pack à la demande (limitée à 1 fois / 15 s).
   if (urlPath === "/rebuild") {
+    if (Date.now() - lastRebuild < 15000) {
+      res.writeHead(429, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, reason: "rate limited" }));
+      return;
+    }
+    lastRebuild = Date.now();
     const r = await rebuildManifest();
     res.writeHead(r.ok ? 200 : 500, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(r, null, 2));
@@ -350,7 +382,13 @@ const server = http.createServer(async (req, res) => {
   // Fichiers statiques.
   const safe = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "").replace(/^[/\\]+/, "");
   const filePath = path.join(ROOT, safe);
-  if (!filePath.startsWith(ROOT)) { res.writeHead(403).end("Forbidden"); return; }
+  // Confinement strict à ROOT (le +sep évite qu'un dossier frère "ROOT-x" passe).
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) { res.writeHead(403).end("Forbidden"); return; }
+  // Ne jamais servir de fichiers sensibles (clé API, secrets, dotfiles).
+  const baseName = path.basename(filePath).toLowerCase();
+  if (baseName === "cf_key.txt" || baseName.startsWith(".") || /\.(key|pem|env)$/i.test(baseName)) {
+    res.writeHead(404).end("Not found"); return;
+  }
 
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) { res.writeHead(404).end("Not found"); return; }

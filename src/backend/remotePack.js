@@ -25,6 +25,16 @@ function joinUrl(base, rel) {
   return base.replace(/\/+$/, "") + "/" + rel.replace(/^\/+/, "");
 }
 
+// Sécurité : empêche la traversée de chemin. Renvoie le chemin absolu si `rel`
+// reste STRICTEMENT dans `baseDir`, sinon null (entrée à rejeter).
+function safeResolve(baseDir, rel) {
+  if (typeof rel !== "string" || !rel || path.isAbsolute(rel)) return null;
+  const baseAbs = path.resolve(baseDir);
+  const destAbs = path.resolve(baseAbs, rel);
+  if (destAbs !== baseAbs && !destAbs.startsWith(baseAbs + path.sep)) return null;
+  return destAbs;
+}
+
 function sha1Stream(file) {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash("sha1");
@@ -126,7 +136,14 @@ async function sync(gameDir, remoteCfg, emit) {
   const isUpdate = marker.packVersion !== manifest.packVersion;
   const mirror = manifest.mirror || ["mods"];
   const copyOnUpdate = manifest.copyOnUpdate || [];
-  const files = manifest.files || [];
+  // Sécurité : rejette toute entrée dont le chemin sortirait de gameDir
+  // (traversée). Un serveur/manifeste compromis ne peut donc pas écrire
+  // ailleurs (ex : dossier Démarrage de Windows).
+  const files = (manifest.files || []).filter((f) => {
+    if (f && f.path && safeResolve(gameDir, f.path)) return true;
+    if (f && f.path) emit({ type: "log", payload: `Fichier ignoré (chemin non sûr) : ${f.path}` });
+    return false;
+  });
 
   const inDirs = (rel, dirs) => dirs.some((d) => rel === d || rel.startsWith(d + "/"));
 

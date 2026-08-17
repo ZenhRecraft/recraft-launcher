@@ -63,11 +63,23 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
   mainWindow.loadFile(path.join(__dirname, "src", "renderer", "index.html"));
   mainWindow.on("closed", () => (mainWindow = null));
+
+  // Durcissement : l'UI est 100 % locale. On refuse toute navigation vers une
+  // page distante (qui hériterait sinon de window.api) et on ouvre les liens
+  // http(s) dans le navigateur système plutôt que dans la fenêtre.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try { const u = new URL(url); if (u.protocol === "http:" || u.protocol === "https:") shell.openExternal(url); } catch {}
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (e, url) => {
+    if (!url.startsWith("file://")) e.preventDefault();
+  });
 
   // Une fois l'UI chargée : rejoue le dernier état de MAJ + lance la vérification.
   mainWindow.webContents.on("did-finish-load", () => {
@@ -289,7 +301,20 @@ ipcMain.handle("usermods:openDir", () => { userMods.ensureDir(); return shell.op
 
 /* ----------------------------- Réglages ---------------------------- */
 ipcMain.handle("settings:get", () => settingsStore.load());
-ipcMain.handle("settings:save", (_e, patch) => settingsStore.save(patch));
+ipcMain.handle("settings:save", (_e, patch) => {
+  // Valide les champs qui deviennent des cibles d'exécution/écriture : un
+  // javaPath non existant ou un gameDir invalide n'est jamais persisté.
+  const clean = { ...(patch || {}) };
+  if (typeof clean.javaPath === "string" && clean.javaPath.trim()) {
+    const jp = clean.javaPath.trim();
+    if (!/java(w)?(\.exe)?$/i.test(jp) || !fs.existsSync(jp)) delete clean.javaPath;
+  }
+  if (typeof clean.gameDir === "string" && clean.gameDir.trim()) {
+    try { if (!fs.statSync(clean.gameDir).isDirectory()) delete clean.gameDir; }
+    catch { delete clean.gameDir; }
+  }
+  return settingsStore.save(clean);
+});
 ipcMain.handle("settings:reset", () => settingsStore.reset());
 
 ipcMain.handle("dialog:pickDir", async () => {
@@ -305,8 +330,23 @@ ipcMain.handle("dialog:pickFile", async (_e, filters) => {
   return r.canceled ? null : r.filePaths[0];
 });
 
-ipcMain.handle("shell:openExternal", (_e, url) => shell.openExternal(url));
-ipcMain.handle("shell:openPath", (_e, p) => shell.openPath(p));
+// Ouverture d'URL externe : uniquement http/https/mailto (bloque file:, smb:,
+// ms-msdt:, etc. qui pourraient lancer un exécutable local ou un gestionnaire
+// d'URI dangereux).
+ipcMain.handle("shell:openExternal", (_e, url) => {
+  try {
+    const u = new URL(String(url));
+    if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "mailto:") return false;
+    return shell.openExternal(u.href);
+  } catch { return false; }
+});
+// Ouverture de dossier : restreinte aux répertoires connus du launcher.
+ipcMain.handle("shell:openPath", (_e, p) => {
+  const allowed = [paths.dataDir, resolveGameDir(), paths.userModsDir].map((d) => path.resolve(d));
+  const target = path.resolve(String(p || ""));
+  if (!allowed.some((d) => target === d || target.startsWith(d + path.sep))) return "chemin non autorisé";
+  return shell.openPath(target);
+});
 
 /* ------------------------ Authentification ------------------------- */
 ipcMain.handle("auth:silent", async () => {

@@ -244,12 +244,20 @@ async function launchGame(token, config, emit, options = {}) {
   const launcher = new Client();
   let lastDebug = "";
 
+  // Masque les secrets (jeton d'accès Minecraft, session) qui apparaissent dans
+  // la ligne de commande émise par MCLC : un joueur qui copie/screenshote ses
+  // logs pour du support ne doit jamais exposer son jeton de session.
+  const redactSecrets = (s) =>
+    String(s)
+      .replace(/(--accessToken|--session|--clientId|--xuid|--uuid)\s+\S+/gi, "$1 ***")
+      .replace(/(access_?token|session_?token)["'=:\s]+[A-Za-z0-9._-]{12,}/gi, "$1 ***");
+
   launcher.on("debug", (m) => {
-    const s = String(m);
+    const s = redactSecrets(m);
     if (/Failed to start|Couldn't start|Error|Exception|not found/i.test(s)) lastDebug = s;
     emit({ type: "log", payload: s });
   });
-  launcher.on("data", (m) => emit({ type: "log", payload: String(m) }));
+  launcher.on("data", (m) => emit({ type: "log", payload: redactSecrets(m) }));
   // Barre de progression : UNIQUEMENT 'progress' (compteur de fichiers, monotone).
   // On IGNORE 'download-status' (octets du fichier en cours) qui ferait repartir
   // la barre de 0 à 100% à CHAQUE petit fichier -> effet "monte et descend".

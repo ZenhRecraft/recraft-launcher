@@ -28,6 +28,17 @@ function joinUrl(base, rel) {
 }
 function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+// Sécurité : empêche la traversée de chemin. Renvoie le chemin absolu si `rel`
+// reste STRICTEMENT dans `baseDir`, sinon null (entrée à rejeter). Gère les
+// chemins absolus et les segments ".." (via path.resolve + vérif du préfixe).
+function safeResolve(baseDir, rel) {
+  if (typeof rel !== "string" || !rel || path.isAbsolute(rel)) return null;
+  const baseAbs = path.resolve(baseDir);
+  const destAbs = path.resolve(baseAbs, rel);
+  if (destAbs !== baseAbs && !destAbs.startsWith(baseAbs + path.sep)) return null;
+  return destAbs;
+}
+
 async function downloadTo(url, dest, attempts = 3) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
@@ -85,7 +96,9 @@ async function applyOverrides(zipBuf, gameDir, emit) {
     if (!e.entryName.startsWith("overrides/")) continue;
     const rel = e.entryName.slice("overrides/".length);
     if (!rel) continue;
-    const dest = path.join(gameDir, rel);
+    // Anti-zip-slip : rejette toute entrée qui sortirait de gameDir.
+    const dest = safeResolve(gameDir, rel);
+    if (!dest) { if (emit) emit({ type: "log", payload: `Override ignoré (chemin non sûr) : ${e.entryName}` }); continue; }
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     await fsp.writeFile(dest, e.getData());
     count++;
@@ -138,9 +151,16 @@ async function sync(gameDir, opts, emit) {
   let blocked = 0;
   for (const m of payload.mods || []) {
     if (!m.fileName) continue; // mod non résolu -> on saute
-    const url = m.url || joinUrl(base, "mods/" + m.fileName);
+    // Sécurité : le nom doit être un simple nom de fichier (pas de séparateur
+    // ni "..") pour ne jamais écrire hors de mods/.
+    const safeName = path.basename(m.fileName);
+    if (!safeName || safeName === "." || safeName === ".." || safeName !== m.fileName) {
+      emit({ type: "log", payload: `Mod ignoré (nom non sûr) : ${m.fileName}` });
+      continue;
+    }
+    const url = m.url || joinUrl(base, "mods/" + safeName);
     if (!m.url) blocked++;
-    targets.push({ fileName: m.fileName, url, size: m.size || 0 });
+    targets.push({ fileName: safeName, url, size: m.size || 0 });
   }
 
   // À télécharger : absent ou taille différente.

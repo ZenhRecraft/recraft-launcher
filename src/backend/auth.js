@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("fs");
+const { safeStorage } = require("electron");
 const paths = require("./paths");
 const msauth = require("./msauth");
 
@@ -16,10 +17,21 @@ const msauth = require("./msauth");
  * - logout()      : supprime le compte stocké.
  */
 
+// Stockage du refresh token. Chiffré au niveau de l'OS (DPAPI sur Windows,
+// Keychain sur macOS, libsecret sur Linux) via Electron safeStorage : une copie
+// brute du fichier sur une autre machine devient inutilisable. Repli en clair
+// uniquement si le chiffrement OS est indisponible (rare).
 function saveAccount(refreshToken) {
   try {
     fs.mkdirSync(paths.dataDir, { recursive: true });
-    fs.writeFileSync(paths.accountFile, JSON.stringify({ refresh: refreshToken }), "utf-8");
+    let payload;
+    if (safeStorage && safeStorage.isEncryptionAvailable()) {
+      const enc = safeStorage.encryptString(String(refreshToken)).toString("base64");
+      payload = JSON.stringify({ v: 2, enc });
+    } else {
+      payload = JSON.stringify({ refresh: refreshToken });
+    }
+    fs.writeFileSync(paths.accountFile, payload, "utf-8");
   } catch (e) {
     console.warn("[auth] sauvegarde du compte impossible :", e.message);
   }
@@ -27,7 +39,16 @@ function saveAccount(refreshToken) {
 
 function loadRefresh() {
   try {
-    return JSON.parse(fs.readFileSync(paths.accountFile, "utf-8")).refresh || null;
+    const data = JSON.parse(fs.readFileSync(paths.accountFile, "utf-8"));
+    // Format chiffré (v2).
+    if (data && data.v === 2 && data.enc) {
+      if (safeStorage && safeStorage.isEncryptionAvailable()) {
+        return safeStorage.decryptString(Buffer.from(data.enc, "base64")) || null;
+      }
+      return null; // chiffré mais déchiffrement indisponible -> reconnexion requise
+    }
+    // Ancien format en clair : lu tel quel, puis ré-écrit chiffré au prochain save().
+    return (data && data.refresh) || null;
   } catch {
     return null;
   }
