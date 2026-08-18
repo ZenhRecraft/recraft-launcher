@@ -13,7 +13,8 @@
  */
 
 const KEY = "rcft_2026_pack";
-const ENC = "GhcSBGUdHwMPa15ZVEVAUlFabQAKBQFoRw==";
+// https://pack.recraft.fr (domaine + TLS via le reverse proxy Caddy).
+const ENC = "GhcSBCwIHx1GPhMKTRkXABQVOUYeVEQ=";
 
 function deob(enc) {
   const bytes = Buffer.from(enc, "base64");

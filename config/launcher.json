@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.3.1",
+  "version": "1.3.2",
 
   "minecraft": {
     "version": "1.20.1",
@@ -58,6 +58,13 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.3.2",
+      "date": "18 août 2026",
+      "changes": [
+        "Téléchargement du modpack désormais en HTTPS (connexion chiffrée au serveur de contenu)"
+      ]
+    },
     {
       "version": "1.3.1",
       "date": "18 août 2026",
