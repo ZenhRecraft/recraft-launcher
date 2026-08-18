@@ -149,6 +149,29 @@ function readZipEntry(buf, targetName) {
   throw new Error("ZIP: entrée introuvable " + targetName);
 }
 
+/* -------------------- Signature Ed25519 du manifeste --------------------- */
+// La clé PRIVÉE ne vit que sur CE serveur (/etc/pack/ed25519_priv.pem). La clé
+// PUBLIQUE est embarquée dans le launcher, qui vérifie la signature : un serveur
+// ou un réseau compromis ne peut donc pas falsifier la liste des mods.
+let PRIV_KEY;
+function privKey() {
+  if (PRIV_KEY !== undefined) return PRIV_KEY;
+  for (const p of [process.env.PACK_SIGN_KEY, "/etc/pack/ed25519_priv.pem"]) {
+    try { if (p) { PRIV_KEY = crypto.createPrivateKey(fs.readFileSync(p, "utf8")); return PRIV_KEY; } } catch {}
+  }
+  PRIV_KEY = null;
+  return PRIV_KEY;
+}
+// Signe le payload et ajoute sig + sigAlg EN DERNIER : le launcher retire ces
+// deux champs et re-sérialise à l'identique pour vérifier. Sans clé -> non signé.
+function signResponse(payload) {
+  const body = JSON.stringify(payload);
+  const key = privKey();
+  if (!key) return body;
+  const sig = crypto.sign(null, Buffer.from(body), key).toString("base64");
+  return JSON.stringify({ ...payload, sig, sigAlg: "ed25519" });
+}
+
 /* --------------------------- Proxy CurseForge ---------------------------- */
 const CF_API = "https://api.curseforge.com";
 
@@ -166,6 +189,7 @@ async function buildCfPayload() {
   const zipUrl = fInfo.data.downloadUrl;
   const zipName = fInfo.data.fileName;
   if (!zipUrl) throw new Error("Le fichier modpack n'est pas téléchargeable via l'API (downloadUrl null)");
+  const modpackSha1 = ((fInfo.data.hashes || []).find((h) => h.algo === 1) || {}).value || null;
 
   // 3) Télécharge le zip, lit manifest.json.
   const zipBuf = await httpsBuffer(zipUrl);
@@ -187,14 +211,21 @@ async function buildCfPayload() {
     for (const file of r.data || []) resolved.set(file.id, file);
   }
 
+  // Empreinte SHA-1 fournie par CurseForge (algo 1) : signée avec le manifeste,
+  // elle permet au launcher de vérifier chaque .jar téléchargé (CDN ou fallback).
+  const sha1Of = (file) => {
+    const h = (file.hashes || []).find((x) => x.algo === 1);
+    return h ? String(h.value).toLowerCase() : null;
+  };
   const mods = manifest.files.map((f) => {
     const file = resolved.get(f.fileID);
-    if (!file) return { fileId: f.fileID, fileName: null, url: null, size: 0, fallback: true, missing: true };
+    if (!file) return { fileId: f.fileID, fileName: null, url: null, size: 0, sha1: null, fallback: true, missing: true };
     return {
       fileId: file.id,
       fileName: file.fileName,
       url: file.downloadUrl || null, // null => le launcher prendra /mods/<fileName> sur CE serveur
       size: file.fileLength || 0,
+      sha1: sha1Of(file),
       fallback: !file.downloadUrl,
     };
   });
@@ -205,6 +236,7 @@ async function buildCfPayload() {
     modpackFileId: fileId,
     modpackName: zipName,
     modpackUrl: zipUrl,
+    modpackSha1: modpackSha1 ? String(modpackSha1).toLowerCase() : null,
     minecraft: mc,
     forge,
     generatedAt: new Date().toISOString(),
@@ -361,7 +393,7 @@ const server = http.createServer(async (req, res) => {
     }
     const p = await getCfPayload(force);
     res.writeHead(p && p.ok ? 200 : 503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" });
-    res.end(JSON.stringify(p));
+    res.end(p && p.ok ? signResponse(p) : JSON.stringify(p));
     return;
   }
 
@@ -405,6 +437,7 @@ server.listen(PORT, HOST, () => {
   console.log("   écoute        : http://" + HOST + ":" + PORT);
   console.log("   pack manifest : /manifest.remote.json   (régénérer: /rebuild)");
   console.log("   proxy CF      : /cf/manifest" + (cfKey() ? "" : "   [CLÉ CF ABSENTE -> ajoute cf_key.txt]"));
+  console.log("   signature     : " + (privKey() ? "Ed25519 active" : "[CLÉ PRIVÉE ABSENTE -> manifeste non signé]"));
   console.log("================================================");
   if (fs.existsSync(ROOT)) {
     console.log("[manifest] régénération au démarrage…");

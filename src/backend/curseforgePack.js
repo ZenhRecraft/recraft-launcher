@@ -3,7 +3,39 @@
 const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
+const crypto = require("crypto");
 const AdmZip = require("adm-zip");
+
+// Clé PUBLIQUE de signature du manifeste (la privée ne vit que sur le serveur
+// de pack). Sert à vérifier que la liste des mods vient bien du serveur RE:CRAFT
+// et n'a pas été falsifiée (serveur compromis ou interception réseau).
+const PACK_PUBKEY =
+  "-----BEGIN PUBLIC KEY-----\n" +
+  "MCowBQYDK2VwAyEA1wWdLNNZaoBNJCf0YBl1HsG1TzAvmdjEqEQ+G7Gsacc=\n" +
+  "-----END PUBLIC KEY-----\n";
+let pubKeyObj = null;
+
+// Vérifie la signature Ed25519 du payload. Le serveur signe JSON.stringify du
+// payload SANS les champs sig/sigAlg ; on re-sérialise à l'identique ici.
+function verifyManifest(payload, sigB64) {
+  try {
+    if (!pubKeyObj) pubKeyObj = crypto.createPublicKey(PACK_PUBKEY);
+    return crypto.verify(null, Buffer.from(JSON.stringify(payload), "utf8"), pubKeyObj, Buffer.from(sigB64, "base64"));
+  } catch {
+    return false;
+  }
+}
+
+// SHA-1 d'un fichier en streaming (sans charger tout le fichier en RAM).
+function sha1File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash("sha1");
+    const s = fs.createReadStream(file);
+    s.on("error", reject);
+    s.on("data", (d) => h.update(d));
+    s.on("end", () => resolve(h.digest("hex")));
+  });
+}
 
 /**
  * Synchronisation du modpack depuis CurseForge, en mode HYBRIDE.
@@ -122,10 +154,17 @@ async function sync(gameDir, opts, emit) {
   let payload;
   try {
     const res = await fetch(joinUrl(base, "cf/manifest"), { cache: "no-store" });
-    payload = await res.json();
-    if (!res.ok || !payload || !payload.ok) {
-      return { ok: false, reason: (payload && payload.error) || `HTTP ${res.status}` };
+    const outer = await res.json();
+    if (!res.ok || !outer || !outer.ok) {
+      return { ok: false, reason: (outer && outer.error) || `HTTP ${res.status}` };
     }
+    // Signature obligatoire : on refuse tout manifeste non signé ou dont la
+    // signature ne correspond pas (protège d'un serveur/réseau compromis).
+    const { sig, sigAlg, ...signed } = outer;
+    if (sigAlg !== "ed25519" || !sig || !verifyManifest(signed, sig)) {
+      return { ok: false, reason: "Signature du manifeste invalide : mise à jour refusée par sécurité." };
+    }
+    payload = signed;
   } catch (e) {
     return { ok: false, reason: e.message };
   }
@@ -140,6 +179,11 @@ async function sync(gameDir, opts, emit) {
     emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
     try {
       const zipBuf = Buffer.from(await (await fetch(payload.modpackUrl)).arrayBuffer());
+      // Empreinte du modpack (signée) : rejette un zip d'overrides altéré.
+      if (payload.modpackSha1) {
+        const got = crypto.createHash("sha1").update(zipBuf).digest("hex");
+        if (got !== payload.modpackSha1) throw new Error("intégrité du modpack");
+      }
       overrideMods = await applyOverrides(zipBuf, gameDir, emit);
     } catch (e) {
       emit({ type: "log", payload: "Overrides ignorés (" + e.message + ")" });
@@ -160,7 +204,7 @@ async function sync(gameDir, opts, emit) {
     }
     const url = m.url || joinUrl(base, "mods/" + safeName);
     if (!m.url) blocked++;
-    targets.push({ fileName: safeName, url, size: m.size || 0 });
+    targets.push({ fileName: safeName, url, size: m.size || 0, sha1: m.sha1 || null });
   }
 
   // À télécharger : absent ou taille différente.
@@ -180,6 +224,12 @@ async function sync(gameDir, opts, emit) {
     const dest = path.join(gameDir, "mods", t.fileName);
     try {
       await downloadTo(t.url, dest);
+      // Empreinte signée : un CDN/serveur compromis ne peut pas glisser un .jar
+      // modifié (le SHA-1 provient du manifeste signé).
+      if (t.sha1) {
+        const got = await sha1File(dest);
+        if (got !== t.sha1) { await fsp.unlink(dest).catch(() => {}); throw new Error("intégrité"); }
+      }
     } catch {
       failed.push(t.fileName);
       return;

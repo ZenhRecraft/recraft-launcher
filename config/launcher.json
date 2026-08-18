@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.3.2",
+  "version": "1.3.3",
 
   "minecraft": {
     "version": "1.20.1",
@@ -58,6 +58,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.3.3",
+      "date": "18 août 2026",
+      "changes": [
+        "Vérification de l'authenticité de la liste des mods (signature du serveur)",
+        "Vérification de l'intégrité de chaque mod téléchargé (empreinte)"
+      ]
+    },
     {
       "version": "1.3.2",
       "date": "18 août 2026",
