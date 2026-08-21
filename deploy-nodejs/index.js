@@ -175,6 +175,19 @@ function signResponse(payload) {
 /* --------------------------- Proxy CurseForge ---------------------------- */
 const CF_API = "https://api.curseforge.com";
 
+// Overrides de version : épingle un mod à une version précise, HÉBERGÉE SUR CE
+// serveur (pack/mods/<fileName>), pour remplacer celle fournie par le modpack
+// CurseForge (mod obsolète côté pack alors que le serveur de jeu tourne une
+// version plus récente). Clé = id de projet CurseForge (modId). Le fichier vit
+// À CÔTÉ de index.js (hors dossier servi -> jamais exposé en HTTP).
+//   { "mods": { "282001": { "fileName": "...jar", "size": 123, "sha1": "..." } } }
+function loadOverrides() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(__dirname, "overrides.json"), "utf8"));
+    return (j && j.mods) || {};
+  } catch { return {}; }
+}
+
 async function buildCfPayload() {
   const key = cfKey();
   if (!key) throw new Error("Clé CurseForge absente (CF_API_KEY ou cf_key.txt)");
@@ -217,7 +230,25 @@ async function buildCfPayload() {
     const h = (file.hashes || []).find((x) => x.algo === 1);
     return h ? String(h.value).toLowerCase() : null;
   };
+  const overrides = loadOverrides();
+  let overridden = 0;
   const mods = manifest.files.map((f) => {
+    // Override de version : remplace ce mod par la version épinglée, hébergée
+    // ici. url=null => le launcher la prend sur CE serveur (/mods/<fileName>) et
+    // vérifie l'empreinte (signée). Remplace l'entrée du modpack : pas de doublon.
+    const ov = overrides[String(f.projectID)];
+    if (ov && ov.fileName) {
+      overridden++;
+      return {
+        fileId: f.fileID,
+        fileName: ov.fileName,
+        url: null,
+        size: Number(ov.size) || 0,
+        sha1: ov.sha1 ? String(ov.sha1).toLowerCase() : null,
+        fallback: true,
+        override: true,
+      };
+    }
     const file = resolved.get(f.fileID);
     if (!file) return { fileId: f.fileID, fileName: null, url: null, size: 0, sha1: null, fallback: true, missing: true };
     return {
@@ -229,6 +260,7 @@ async function buildCfPayload() {
       fallback: !file.downloadUrl,
     };
   });
+  if (overridden) console.log(`[cf] ${overridden} mod(s) override(s) de version appliqué(s)`);
 
   const blocked = mods.filter((m) => m.fallback).length;
   return {

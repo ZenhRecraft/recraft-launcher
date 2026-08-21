@@ -1,0 +1,11 @@
+{
+  "_comment": "Override de version des mods du modpack CurseForge. Cle = id de projet CurseForge (modId). Le .jar doit etre present dans pack/mods/ (servi en fallback). L'empreinte sha1 est signee avec le manifeste et verifiee par le launcher. Sert a epingler une version differente de celle du modpack (ex: serveur de jeu sur une version plus recente).",
+  "mods": {
+    "282001": {
+      "_mod": "CC: Tweaked (ComputerCraft)",
+      "fileName": "cc-tweaked-1.20.1-forge-1.115.0.jar",
+      "size": 3060725,
+      "sha1": "44ba9840dc2f11b3a046aca346ba509907916ff1"
+    }
+  }
+}
