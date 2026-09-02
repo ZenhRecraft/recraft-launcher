@@ -175,7 +175,8 @@
   "serverAliases": ["play.recraft.fr", "play2.recraft.fr", "10.10.10.70:25565", "10.10.10.70"],
 
   "statusServers": [
-    { "_comment": "Serveur pingué pour le compteur de joueurs. Une seule entrée depuis la bascule Velocity du 31/08/2026 : le proxy est l'entrée unique du réseau et annonce déjà le total de tous les backends, donc les pinguer un par un n'a plus lieu d'être et leurs ports ne sont d'ailleurs plus redirigés. Adresse au format hote:port, port omis = 25565.", "name": "RE:CRAFT", "address": "recraft.fr" }
+    { "_comment": "Serveurs pingués pour le compteur de joueurs (somme). Distincts du lobby ci-dessus. Adresse au format hote:port.", "name": "Serveur 1", "address": "s1.recraft.fr:25567" },
+    { "name": "Serveur 2", "address": "s2.recraft.fr:25568" }
   ],
 
   "seasons": {
