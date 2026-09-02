@@ -1,0 +1,151 @@
+"use strict";
+
+/**
+ * Installation et préparation du lancement NeoForge (Minecraft 1.20.5+/1.21+).
+ *
+ * minecraft-launcher-core (MCLC) ne gère que Forge, pas NeoForge : son chemin
+ * "forge" cible en dur les artefacts net.minecraftforge. On procède donc comme
+ * le launcher officiel :
+ *
+ *   1) On lance l'installateur NeoForge officiel en mode client (--installClient)
+ *      une seule fois : il télécharge le client vanilla, exécute les "processors"
+ *      (patch du client, mappings…) et écrit versions/<id>/<id>.json.
+ *   2) On lance ensuite cette version via le mode "custom" de MCLC, en lui
+ *      fournissant NOUS-MÊMES les arguments JVM du JSON NeoForge (module-path,
+ *      --add-modules/opens/exports, -DignoreList…) que MCLC n'injecte pas pour
+ *      une version custom. Les processors ayant déjà tourné, ForgeWrapper est
+ *      inutile : BootstrapLauncher est lancé directement.
+ *
+ * Le jar vanilla est posé à versions/<mc>/<mc>.jar : MCLC le met sur le
+ * classpath sous ce nom, ce qui correspond à `-DignoreList=...,<mc>.jar` (sinon
+ * le client vanilla serait chargé en double comme module -> crash).
+ */
+
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const { spawn } = require("child_process");
+
+/** javaw.exe -> java.exe (Windows) pour récupérer la sortie console de l'installateur. */
+function consoleJava(javaExe) {
+  if (process.platform !== "win32") return javaExe;
+  if (/javaw\.exe$/i.test(javaExe)) {
+    const j = javaExe.replace(/javaw\.exe$/i, "java.exe");
+    return fs.existsSync(j) ? j : javaExe;
+  }
+  return javaExe;
+}
+
+function run(cmd, args, emit) {
+  return new Promise((resolve) => {
+    let out = "";
+    let child;
+    try {
+      child = spawn(cmd, args, { windowsHide: true });
+    } catch (e) {
+      return resolve({ code: -1, out: String(e && e.message ? e.message : e) });
+    }
+    const onData = (d) => {
+      const s = d.toString();
+      out += s;
+      // Ne relaie que les lignes utiles (évite de noyer le log avec la liste des classes).
+      for (const line of s.split(/\r?\n/)) {
+        if (/error|exception|fail|invalid|success|installing|processor/i.test(line) && line.trim()) {
+          if (emit) emit({ type: "log", payload: "[neoforge] " + line.trim() });
+        }
+      }
+    };
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    child.on("error", (e) => resolve({ code: -1, out: out + "\n" + (e && e.message ? e.message : e) }));
+    child.on("close", (code) => resolve({ code, out }));
+  });
+}
+
+async function fileExists(p) {
+  try { await fsp.stat(p); return true; } catch { return false; }
+}
+
+/** Garantit un launcher_profiles.json (requis par l'installateur). */
+async function ensureLauncherProfiles(gameDir) {
+  const f = path.join(gameDir, "launcher_profiles.json");
+  if (await fileExists(f)) return;
+  await fsp.writeFile(f, JSON.stringify({ profiles: {}, selectedProfile: "", clientToken: "recraft" }, null, 2), "utf8");
+}
+
+/** Télécharge le jar client vanilla à versions/<mc>/<mc>.jar s'il manque. */
+async function ensureVanillaJar(gameDir, mcVersion, emit) {
+  const dest = path.join(gameDir, "versions", mcVersion, mcVersion + ".jar");
+  if (await fileExists(dest)) return dest;
+
+  const vjson = path.join(gameDir, "versions", mcVersion, mcVersion + ".json");
+  let url = null;
+  try {
+    const j = JSON.parse(await fsp.readFile(vjson, "utf8"));
+    url = j && j.downloads && j.downloads.client && j.downloads.client.url;
+  } catch {}
+  if (!url) throw new Error(`Client Minecraft ${mcVersion} introuvable (json manquant après installation NeoForge).`);
+
+  if (emit) emit({ type: "status", payload: `Téléchargement du client Minecraft ${mcVersion}…` });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Téléchargement du client ${mcVersion} échoué (HTTP ${res.status}).`);
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  await fsp.writeFile(dest, Buffer.from(await res.arrayBuffer()));
+  return dest;
+}
+
+/** Lance l'installateur NeoForge (une seule fois) si la version n'est pas déjà installée. */
+async function install(gameDir, { installerPath, javaExe, versionId }, emit) {
+  const versionJson = path.join(gameDir, "versions", versionId, versionId + ".json");
+  if (await fileExists(versionJson)) return; // déjà installé
+
+  if (!installerPath || !(await fileExists(installerPath))) {
+    throw new Error("Installateur NeoForge introuvable. Réessaie (le serveur de pack doit être joignable au premier lancement).");
+  }
+
+  await fsp.mkdir(gameDir, { recursive: true });
+  await ensureLauncherProfiles(gameDir);
+
+  if (emit) emit({ type: "status", payload: "Installation de NeoForge (première fois, peut prendre une minute)…" });
+  const java = consoleJava(javaExe);
+  const r = await run(java, ["-jar", installerPath, "--installClient", gameDir], emit);
+  if (r.code !== 0 || !(await fileExists(versionJson))) {
+    const tail = (r.out || "").split(/\r?\n/).filter(Boolean).slice(-6).join(" | ");
+    throw new Error("Installation de NeoForge échouée" + (tail ? " : " + tail : "."));
+  }
+  if (emit) emit({ type: "log", payload: "NeoForge installé." });
+}
+
+/**
+ * Prépare le lancement NeoForge et renvoie de quoi configurer MCLC.
+ * @returns {Promise<{ versionId:string, minecraftJar:string, customArgs:string[] }>}
+ */
+async function prepare(gameDir, { installerPath, javaExe, versionId, mcVersion }, emit) {
+  await install(gameDir, { installerPath, javaExe, versionId }, emit);
+  const minecraftJar = await ensureVanillaJar(gameDir, mcVersion, emit);
+
+  // Args JVM du JSON NeoForge (module-path, add-modules/opens/exports, -DignoreList…)
+  // que MCLC n'ajoute pas pour une version custom. On résout les placeholders.
+  const versionJson = path.join(gameDir, "versions", versionId, versionId + ".json");
+  let jvm = [];
+  try {
+    const j = JSON.parse(await fsp.readFile(versionJson, "utf8"));
+    const raw = (j.arguments && j.arguments.jvm) || [];
+    const libraryDirectory = path.join(gameDir, "libraries");
+    const sep = path.delimiter;
+    jvm = raw
+      .filter((a) => typeof a === "string") // ignore d'éventuelles règles OS (aucune en 1.21.1)
+      .map((a) =>
+        a
+          .split("${library_directory}").join(libraryDirectory)
+          .split("${classpath_separator}").join(sep)
+          .split("${version_name}").join(mcVersion)
+      );
+  } catch (e) {
+    throw new Error("Lecture du profil NeoForge impossible : " + (e && e.message ? e.message : e));
+  }
+
+  return { versionId, minecraftJar, customArgs: jvm };
+}
+
+module.exports = { prepare };

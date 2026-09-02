@@ -1,9 +1,13 @@
 "use strict";
 
 /**
- * Java géré par le launcher : si le joueur n'a pas Java 17, on télécharge un
- * JRE 17 (Adoptium/Temurin) une seule fois dans le dossier de données, et on
+ * Java géré par le launcher : si le joueur n'a pas le bon Java, on télécharge un
+ * JRE (Adoptium/Temurin) une seule fois dans le dossier de données, et on
  * l'utilise. Plus aucune dépendance au Java système du joueur.
+ *
+ * La version majeure requise dépend du modpack (Minecraft 1.20.1 -> Java 17 ;
+ * 1.20.5+ / 1.21+ -> Java 21). Chaque version est installée dans son propre
+ * sous-dossier (jre/<major>) pour pouvoir coexister.
  */
 
 const fs = require("fs");
@@ -13,7 +17,10 @@ const { spawnSync } = require("child_process");
 const AdmZip = require("adm-zip");
 const paths = require("./paths");
 
-const JRE_DIR = path.join(paths.dataDir, "jre");
+const JRE_ROOT = path.join(paths.dataDir, "jre");
+function jreDir(major) {
+  return path.join(JRE_ROOT, String(major));
+}
 
 function platformArch() {
   const osMap = { win32: "windows", linux: "linux", darwin: "mac" };
@@ -46,46 +53,47 @@ function findJavaBin(dir) {
   return null;
 }
 
-/** Chemin du Java géré s'il est déjà installé, sinon null. */
-function existingManagedJava() {
-  return findJavaBin(JRE_DIR);
+/** Chemin du Java géré (version <major>) s'il est déjà installé, sinon null. */
+function existingManagedJava(major) {
+  return findJavaBin(jreDir(major));
 }
 
-async function downloadJava17(emit) {
+async function downloadJava(major, emit) {
   const { osName, arch } = platformArch();
-  const url = `https://api.adoptium.net/v3/binary/latest/17/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
+  const url = `https://api.adoptium.net/v3/binary/latest/${major}/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
+  const dir = jreDir(major);
 
-  if (emit) emit({ type: "status", payload: "Téléchargement de Java 17 (~45 Mo, une seule fois)…" });
+  if (emit) emit({ type: "status", payload: `Téléchargement de Java ${major} (~45 Mo, une seule fois)…` });
   const res = await fetch(url, { redirect: "follow" });
-  if (!res.ok) throw new Error("Téléchargement de Java 17 échoué (HTTP " + res.status + ").");
+  if (!res.ok) throw new Error(`Téléchargement de Java ${major} échoué (HTTP ${res.status}).`);
   const buf = Buffer.from(await res.arrayBuffer());
 
-  await fsp.rm(JRE_DIR, { recursive: true, force: true });
-  await fsp.mkdir(JRE_DIR, { recursive: true });
-  if (emit) emit({ type: "status", payload: "Installation de Java 17…" });
+  await fsp.rm(dir, { recursive: true, force: true });
+  await fsp.mkdir(dir, { recursive: true });
+  if (emit) emit({ type: "status", payload: `Installation de Java ${major}…` });
 
   if (process.platform === "win32") {
-    new AdmZip(buf).extractAllTo(JRE_DIR, true);
+    new AdmZip(buf).extractAllTo(dir, true);
   } else {
-    const tmp = path.join(JRE_DIR, "jre.tar.gz");
+    const tmp = path.join(dir, "jre.tar.gz");
     await fsp.writeFile(tmp, buf);
-    const r = spawnSync("tar", ["-xzf", tmp, "-C", JRE_DIR], { timeout: 180000 });
-    if (r.status !== 0) throw new Error("Extraction de Java 17 échouée.");
+    const r = spawnSync("tar", ["-xzf", tmp, "-C", dir], { timeout: 180000 });
+    if (r.status !== 0) throw new Error(`Extraction de Java ${major} échouée.`);
     try {
       await fsp.unlink(tmp);
     } catch {}
   }
 
-  const bin = findJavaBin(JRE_DIR);
-  if (!bin) throw new Error("Java 17 installé mais binaire introuvable.");
+  const bin = findJavaBin(dir);
+  if (!bin) throw new Error(`Java ${major} installé mais binaire introuvable.`);
   return bin;
 }
 
-/** Renvoie un Java 17 géré (téléchargé si absent). */
-async function ensureJava17(emit) {
-  const existing = existingManagedJava();
+/** Renvoie un Java géré de la version <major> (téléchargé si absent). */
+async function ensureJava(major, emit) {
+  const existing = existingManagedJava(major);
   if (existing) return existing;
-  return downloadJava17(emit);
+  return downloadJava(major, emit);
 }
 
-module.exports = { ensureJava17, existingManagedJava };
+module.exports = { ensureJava, existingManagedJava };

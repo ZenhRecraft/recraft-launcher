@@ -800,9 +800,14 @@ async function init() {
 
   applyTheme(data.themeCss);
   applyContent();
+  const mcInfo = CONFIG.minecraft || {};
+  const loaderLabel =
+    mcInfo.loader === "neoforge"
+      ? `NeoForge ${mcInfo.neoforgeVersion || "?"}`
+      : `Forge ${mcInfo.forgeVersion || "?"}`;
   $("#pack-info").innerHTML =
-    `Minecraft ${CONFIG.minecraft?.version || "?"}<br>` +
-    `Forge ${CONFIG.minecraft?.forgeVersion || "?"}<br>` +
+    `Minecraft ${mcInfo.version || "?"}<br>` +
+    `${loaderLabel}<br>` +
     `${data.modCount} mods · pack v${data.packVersion}`;
 
   setupNav();

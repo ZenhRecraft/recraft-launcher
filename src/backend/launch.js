@@ -8,6 +8,7 @@ const settingsStore = require("./settings");
 const packManager = require("./packManager");
 const remotePack = require("./remotePack");
 const curseforgePack = require("./curseforgePack");
+const neoforge = require("./neoforge");
 const userMods = require("./userMods");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
@@ -84,12 +85,27 @@ function javaCandidates(userPath) {
   return [...new Set(out)];
 }
 
-/** Trouve un Java 17+ SYSTÈME utilisable, ou null (on téléchargera alors un Java géré). */
-function findSystemJava17(userPath) {
+/** Trouve un Java SYSTÈME de version >= major, ou null (on téléchargera alors un Java géré). */
+function findSystemJava(major, userPath) {
   for (const cand of javaCandidates(userPath)) {
-    if (javaMajorVersion(probeExe(cand)) >= 17) return cand;
+    if (javaMajorVersion(probeExe(cand)) >= major) return cand;
   }
   return null;
+}
+
+/**
+ * Version majeure de Java requise par le modpack. Minecraft 1.20.5+ / 1.21+
+ * exige Java 21 ; les versions antérieures tournent en Java 17. Peut être forcée
+ * via config.minecraft.javaMajor.
+ */
+function requiredJavaMajor(mc) {
+  if (mc && mc.javaMajor) return mc.javaMajor | 0;
+  const parts = String((mc && mc.version) || "1.20.1").split(".").map((n) => parseInt(n, 10) || 0);
+  const minor = parts[1] || 0;
+  const patch = parts[2] || 0;
+  if (minor > 20) return 21;
+  if (minor === 20 && patch >= 5) return 21;
+  return 17;
 }
 
 /** Normalise les événements de progression MCLC (download-status n'a pas 'task'). */
@@ -113,15 +129,18 @@ async function launchGame(token, config, emit, options = {}) {
   const gameDir =
     settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
 
-  // 0) Java 17+ : on cherche un Java système ; sinon on télécharge un Java géré
-  //    (une seule fois) pour ne dépendre d'aucune install côté joueur.
+  // 0) Java : version majeure requise par le modpack (17 pour 1.20.1, 21 pour
+  //    1.21.1). On cherche un Java système compatible ; sinon on télécharge un
+  //    Java géré (une seule fois) pour ne dépendre d'aucune install côté joueur.
+  const mc = config.minecraft || {};
+  const javaMajor = requiredJavaMajor(mc);
   emit({ type: "status", payload: "Vérification de Java…" });
-  let javaExe = findSystemJava17(settings.javaPath);
+  let javaExe = findSystemJava(javaMajor, settings.javaPath);
   if (!javaExe) {
-    emit({ type: "log", payload: "Aucun Java 17 système : utilisation du Java géré par le launcher." });
-    javaExe = await javaManager.ensureJava17(emit);
+    emit({ type: "log", payload: `Aucun Java ${javaMajor} système : utilisation du Java géré par le launcher.` });
+    javaExe = await javaManager.ensureJava(javaMajor, emit);
   }
-  emit({ type: "log", payload: "Java 17 : " + javaExe });
+  emit({ type: "log", payload: `Java ${javaMajor} : ${javaExe}` });
 
   // 1) Synchronise le modpack.
   //    CurseForge (proxy serveur) prioritaire -> serveur de pack -> local.
@@ -189,19 +208,34 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "log", payload: "Inscription des serveurs multijoueur ignorée : " + (e.message || e) });
   }
 
-  // 2) Résout l'installateur Forge (instance d'abord, pack embarqué ensuite).
-  const mc = config.minecraft || {};
-  const forgeInstaller =
-    mc.loader === "forge"
-      ? packManager.resolveForgeInstaller(mc.forgeInstaller, gameDir)
-      : null;
+  // 2) Prépare le loader : Forge (géré par MCLC) ou NeoForge (installé via son
+  //    installateur officiel, puis lancé en version custom).
+  let forgeInstaller = null;   // -> opts.forge (Forge uniquement)
+  let neoforgeSetup = null;    // -> { versionId, minecraftJar, customArgs } (NeoForge)
 
-  if (mc.loader === "forge" && !forgeInstaller) {
-    throw new Error(
-      "Installateur Forge introuvable. Si c'est la première installation, " +
-        "vérifie ta connexion : le serveur de modpack doit être joignable pour " +
-        "télécharger Forge et les mods. Réessaie."
+  if (mc.loader === "neoforge") {
+    const installer = packManager.resolveForgeInstaller(mc.neoforgeInstaller, gameDir);
+    if (!installer) {
+      throw new Error(
+        "Installateur NeoForge introuvable. Si c'est la première installation, " +
+          "vérifie ta connexion et réessaie."
+      );
+    }
+    const versionId = mc.loaderVersionId || "neoforge-" + (mc.neoforgeVersion || "");
+    neoforgeSetup = await neoforge.prepare(
+      gameDir,
+      { installerPath: installer, javaExe, versionId, mcVersion: mc.version || "1.21.1" },
+      emit
     );
+  } else if (mc.loader === "forge") {
+    forgeInstaller = packManager.resolveForgeInstaller(mc.forgeInstaller, gameDir);
+    if (!forgeInstaller) {
+      throw new Error(
+        "Installateur Forge introuvable. Si c'est la première installation, " +
+          "vérifie ta connexion : le serveur de modpack doit être joignable pour " +
+          "télécharger Forge et les mods. Réessaie."
+      );
+    }
   }
 
   // 3) Clamp mémoire : ramMin ne doit jamais dépasser ramMax (sinon la JVM refuse).
@@ -224,8 +258,20 @@ async function launchGame(token, config, emit, options = {}) {
     overrides: { maxSockets: 4 },
   };
 
-  if (forgeInstaller) opts.forge = forgeInstaller;
-  if (jvmArgs.length) opts.customArgs = jvmArgs;
+  // Loader : Forge (opts.forge géré par MCLC) ou NeoForge (version custom + les
+  // arguments JVM du profil, que MCLC n'injecte pas pour une version custom).
+  let loaderCustomArgs = [];
+  if (neoforgeSetup) {
+    opts.version.custom = neoforgeSetup.versionId;
+    opts.overrides.minecraftJar = neoforgeSetup.minecraftJar;
+    loaderCustomArgs = neoforgeSetup.customArgs || [];
+  } else if (forgeInstaller) {
+    opts.forge = forgeInstaller;
+  }
+
+  // customArgs = arguments JVM du loader (NeoForge) puis ceux du joueur.
+  const allCustomArgs = [...loaderCustomArgs, ...jvmArgs];
+  if (allCustomArgs.length) opts.customArgs = allCustomArgs;
 
   // Connexion directe au serveur choisi (Minecraft 1.20+ : --quickPlayMultiplayer).
   // options.serverAddress = serveur sélectionné ; sinon 1er serveur si directConnect.
