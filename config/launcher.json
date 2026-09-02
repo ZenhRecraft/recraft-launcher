@@ -25,29 +25,24 @@
   },
 
   "content": {
-    "slogan": "Bienvenue sur RE:CRAFT\nSaison 9 sur Skyfactory 5",
+    "slogan": "Bienvenue sur RE:CRAFT\nSaison 10",
     "voteUrl": "https://recraft.fr/polls",
     "voteRewardUrl": "https://recraft.fr/vote",
     "news": [
       {
-        "title": "Le vote de la saison 10 est ouvert !",
-        "date": "17 août 2026",
-        "body": "Le vote du prochain modpack commence aujourd'hui et se termine le 23 août. Rendez-vous sur recraft.fr pour départager les propositions de la communauté : c'est vous qui choisissez la saison 10 !"
+        "title": "Saison 10 : pré-ouverture MVP aujourd'hui à 15h",
+        "date": "2 septembre 2026",
+        "body": "La saison 10 ouvre en avant-première aujourd'hui à 15h pour les joueurs disposant du grade MVP. Le grade est disponible sur la boutique : profitez d'un accès anticipé au serveur avant tout le monde."
       },
       {
-        "title": "La saison 9 touche à sa fin",
-        "date": "17 août 2026",
-        "body": "SkyFactory 5 s'achève le 29 août. Félicitations à la team qui a complété l'objectif de saison : ses membres deviennent officiellement Vétérans de la saison 9. Il reste quelques jours pour terminer vos usines !"
-      },
-      {
-        "title": "RE:CRAFT Pets : une énorme mise à jour arrive",
-        "date": "17 août 2026",
-        "body": "Le système de pets du mod RE:CRAFT Pets, ajouté pendant la saison 9, va bientôt recevoir une énorme mise à jour. De nouveaux compagnons et de nouvelles capacités sont en préparation, restez à l'affût !"
+        "title": "Ouverture officielle le samedi 5 septembre à 15h",
+        "date": "2 septembre 2026",
+        "body": "La saison 10 ouvre pour tout le monde le samedi 5 septembre à 15h. Rendez-vous en jeu pour découvrir le nouveau modpack. Adresse unique du serveur : recraft.fr"
       },
       {
         "title": "Comment jouer",
         "date": "",
-        "body": "Connectez-vous avec votre compte Microsoft, réglez la RAM dans Paramètres, puis lancez le jeu."
+        "body": "Connectez-vous avec votre compte Microsoft, réglez la RAM dans Paramètres, puis lancez le jeu. L'adresse du serveur est recraft.fr."
       }
     ],
     "links": [
@@ -141,11 +136,11 @@
 
   "server": {
     "_comment": "Serveur par défaut (rétro-compat). La liste 'servers' ci-dessous fait foi.",
-    "address": "play.recraft.fr"
+    "address": "recraft.fr"
   },
 
   "servers": [
-    { "name": "RE:CRAFT", "address": "play.recraft.fr" }
+    { "name": "RE:CRAFT", "address": "recraft.fr" }
   ],
 
   "statusServers": [
@@ -155,7 +150,7 @@
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
-    "current": 9,
+    "current": 10,
     "proposal": {
       "_comment": "Bloc affiché sous le compte à rebours : texte + bouton vers la page de proposition de modpacks.",
       "text": "Une idée de modpack pour la prochaine saison ?",
@@ -163,8 +158,8 @@
       "url": "https://recraft.fr/polls/proposer-modpack"
     },
     "schedule": [
-      { "label": "Vote du prochain modpack", "date": "2026-08-17", "endDate": "2026-08-23" },
-      { "label": "Fin de la saison 9", "date": "2026-08-29" }
+      { "label": "Pré-ouverture · grade MVP (15h)", "date": "2026-09-02" },
+      { "label": "Ouverture officielle · tous (15h)", "date": "2026-09-05" }
     ],
     "list": [
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },

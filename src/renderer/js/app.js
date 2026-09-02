@@ -708,11 +708,11 @@ async function startLaunch(serverAddress) {
 
 function setupLaunch() {
   $("#btn-play").onclick = () => startLaunch(null);
-  // "Rejoindre" : connexion directe au serveur RE:CRAFT (play.recraft.fr).
+  // "Rejoindre" : connexion directe au serveur RE:CRAFT (recraft.fr).
   $("#btn-join").onclick = (e) => {
     e.stopPropagation();
     const servers = serversList();
-    const addr = servers.length ? servers[0].address : "play.recraft.fr";
+    const addr = servers.length ? servers[0].address : "recraft.fr";
     startLaunch(addr);
   };
 
