@@ -107,7 +107,10 @@ async function readMarker(gameDir) {
 async function writeMarker(gameDir, modpackFileId) {
   await fsp.writeFile(
     path.join(gameDir, CF_MARKER),
-    JSON.stringify({ modpackFileId, syncedAt: new Date().toISOString() }, null, 2),
+    // kubejsClean : marque que kubejs a été (re)construit proprement depuis le
+    // pack (nettoyage des scripts obsolètes). Absent sur les anciennes instances
+    // -> un nettoyage unique est forcé au prochain lancement.
+    JSON.stringify({ modpackFileId, kubejsClean: true, syncedAt: new Date().toISOString() }, null, 2),
     "utf-8"
   );
 }
@@ -173,9 +176,12 @@ async function sync(gameDir, opts, emit) {
   const isUpdate = marker.modpackFileId !== payload.modpackFileId;
   await fsp.mkdir(path.join(gameDir, "mods"), { recursive: true });
 
-  // 1) Overrides (config, kubejs, …) : seulement à l'installation/mise à jour.
+  // 1) Overrides (config, kubejs, …) : à l'installation/mise à jour, OU une fois
+  //    sur les instances synchronisées avant le correctif de nettoyage kubejs
+  //    (marker.kubejsClean absent) pour purger d'éventuels scripts obsolètes.
   let overrideMods = new Set();
-  if (isUpdate) {
+  const doOverrides = isUpdate || !marker.kubejsClean;
+  if (doOverrides) {
     emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
     try {
       const zipBuf = Buffer.from(await (await fetch(payload.modpackUrl)).arrayBuffer());
@@ -184,6 +190,12 @@ async function sync(gameDir, opts, emit) {
         const got = crypto.createHash("sha1").update(zipBuf).digest("hex");
         if (got !== payload.modpackSha1) throw new Error("intégrité du modpack");
       }
+      // Nettoie kubejs de l'ANCIEN pack avant de réappliquer : les scripts
+      // obsolètes (référençant des mods retirés) plantent au démarrage et
+      // peuvent BLOQUER le jeu (écran d'erreur KubeJS). kubejs = 100% contenu
+      // du pack (aucun fichier joueur), donc suppression sûre. On ne le fait
+      // qu'après avoir téléchargé+vérifié le zip (sinon on ne le ré-extrait pas).
+      await fsp.rm(path.join(gameDir, "kubejs"), { recursive: true, force: true }).catch(() => {});
       overrideMods = await applyOverrides(zipBuf, gameDir, emit);
     } catch (e) {
       emit({ type: "log", payload: "Overrides ignorés (" + e.message + ")" });
