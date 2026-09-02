@@ -1,4 +1,12 @@
 {
-  "_comment": "Override de version des mods du modpack CurseForge. Cle = id de projet CurseForge (modId). Le .jar doit etre present dans pack/mods/ (servi en fallback). L'empreinte sha1 est signee avec le manifeste et verifiee par le launcher. Sert a epingler une version differente de celle du modpack (ex: serveur de jeu sur une version plus recente). Vide = aucun override.",
-  "mods": {}
+  "_comment": "Personnalisation de la liste de mods renvoyee par /cf/manifest (signee). 'mods' = overrides de version (cle = projectID CF, remplace un mod du modpack). 'extras' = mods AJOUTES absents du modpack CF (dependance oubliee), hebergees dans pack/mods/ et verifiees par empreinte. Chaque .jar doit etre present dans pack/mods/.",
+  "mods": {},
+  "extras": [
+    {
+      "_mod": "CC: Tweaked (computercraft) - dependance d'AdvancedPeripherals, absente du pack ATMons",
+      "fileName": "cc-tweaked-1.21.1-forge-1.120.0.jar",
+      "size": 3126946,
+      "sha1": "d992be398f5d28df278aa790b71dbf29f60ca5b4"
+    }
+  ]
 }

@@ -181,11 +181,17 @@ const CF_API = "https://api.curseforge.com";
 // version plus récente). Clé = id de projet CurseForge (modId). Le fichier vit
 // À CÔTÉ de index.js (hors dossier servi -> jamais exposé en HTTP).
 //   { "mods": { "282001": { "fileName": "...jar", "size": 123, "sha1": "..." } } }
+// `mods`   : overrides de version (remplacent un mod du modpack, clé = projectID).
+// `extras` : mods AJOUTÉS (absents du modpack CF), hébergés ici (pack/mods/) et
+//            injectés dans le manifeste signé (ex : dépendance oubliée par le pack).
 function loadOverrides() {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(__dirname, "overrides.json"), "utf8"));
-    return (j && j.mods) || {};
-  } catch { return {}; }
+    return {
+      mods: (j && j.mods) || {},
+      extras: (j && Array.isArray(j.extras)) ? j.extras : [],
+    };
+  } catch { return { mods: {}, extras: [] }; }
 }
 
 async function buildCfPayload() {
@@ -230,7 +236,8 @@ async function buildCfPayload() {
     const h = (file.hashes || []).find((x) => x.algo === 1);
     return h ? String(h.value).toLowerCase() : null;
   };
-  const overrides = loadOverrides();
+  const ovCfg = loadOverrides();
+  const overrides = ovCfg.mods;
   let overridden = 0;
   const mods = manifest.files.map((f) => {
     // Override de version : remplace ce mod par la version épinglée, hébergée
@@ -261,6 +268,22 @@ async function buildCfPayload() {
     };
   });
   if (overridden) console.log(`[cf] ${overridden} mod(s) override(s) de version appliqué(s)`);
+
+  // Extras : mods AJOUTÉS (absents du modpack CF), hébergés sur CE serveur et
+  // vérifiés par empreinte comme les mods bloqués (ex : dépendance oubliée).
+  for (const e of ovCfg.extras) {
+    if (!e || !e.fileName) continue;
+    mods.push({
+      fileId: null,
+      fileName: path.basename(String(e.fileName)),
+      url: null,
+      size: Number(e.size) || 0,
+      sha1: e.sha1 ? String(e.sha1).toLowerCase() : null,
+      fallback: true,
+      extra: true,
+    });
+  }
+  if (ovCfg.extras.length) console.log(`[cf] ${ovCfg.extras.length} mod(s) extra(s) ajouté(s)`);
 
   const blocked = mods.filter((m) => m.fallback).length;
   return {
