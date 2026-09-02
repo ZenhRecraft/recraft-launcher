@@ -15,11 +15,15 @@ function findServersList(root) {
   return root.value.find((t) => t.name === "servers" && t.type === nbt.T.LIST) || null;
 }
 
-function serverCompound(name, ip) {
-  return [
+function serverCompound(name, ip, iconB64) {
+  const c = [
     { name: "name", type: nbt.T.STRING, value: name },
     { name: "ip", type: nbt.T.STRING, value: ip },
   ];
+  // Icône du serveur (PNG 64x64 en base64) : affiche le logo dans le menu
+  // multijoueur sans attendre un ping du serveur.
+  if (iconB64) c.push({ name: "icon", type: nbt.T.STRING, value: iconB64 });
+  return c;
 }
 
 function tagOf(item, key) {
@@ -30,11 +34,12 @@ function ipOf(item) {
   return t ? String(t.value) : "";
 }
 
-/** Signature ordonnée (name|ip) d'une liste de serveurs, pour détecter un changement. */
+/** Signature ordonnée (name|ip|icône?) d'une liste de serveurs, pour détecter un changement. */
 function signature(items) {
   return items.map((it) => {
     const n = tagOf(it, "name");
-    return (n ? String(n.value) : "") + "|" + ipOf(it);
+    const ic = tagOf(it, "icon");
+    return (n ? String(n.value) : "") + "|" + ipOf(it) + "|" + (ic && ic.value ? "1" : "0");
   }).join("\n");
 }
 
@@ -50,12 +55,16 @@ function readRoot(file) {
  * Les autres serveurs du joueur sont conservés, à la suite.
  * @param {string} gameDir
  * @param {Array<{name:string,address:string}>} servers
+ * @param {{aliases?:string[], icon?:string}} [opts] aliases = adresses obsolètes à
+ *        retirer (anciens serveurs d'une saison précédente) ; icon = PNG 64x64 base64.
  * @returns {{changed:boolean, count:number}}
  */
-function ensureServers(gameDir, servers) {
+function ensureServers(gameDir, servers, opts = {}) {
   if (!gameDir || !Array.isArray(servers) || !servers.length) {
     return { changed: false, count: 0 };
   }
+  const icon = opts.icon || "";
+  const aliases = (opts.aliases || []).map((a) => String(a).toLowerCase());
   const file = path.join(gameDir, "servers.dat");
   const root = readRoot(file);
   if (root.type !== nbt.T.COMPOUND) return { changed: false, count: 0 };
@@ -72,12 +81,12 @@ function ensureServers(gameDir, servers) {
   const oldItems = list.value.items;
   const oldSig = signature(oldItems);
 
-  // IPs gérées par nous (en minuscule).
-  const managedIps = new Set(servers.map((s) => s.address.toLowerCase()));
-  // Serveurs du joueur qui ne sont PAS les nôtres (préservés tels quels).
+  // IPs gérées par nous (adresses config + alias obsolètes), en minuscule.
+  const managedIps = new Set([...servers.map((s) => s.address.toLowerCase()), ...aliases]);
+  // Serveurs du joueur qui ne sont PAS les nôtres ni des alias (préservés tels quels).
   const others = oldItems.filter((it) => !managedIps.has(ipOf(it).toLowerCase()));
-  // Nos serveurs, recréés proprement (nom normalisé), dans l'ordre de la config.
-  const ours = servers.map((s) => serverCompound(s.name, s.address));
+  // Nos serveurs, recréés proprement (nom + icône), dans l'ordre de la config.
+  const ours = servers.map((s) => serverCompound(s.name, s.address, icon));
 
   const newItems = [...ours, ...others];
   const changed = signature(newItems) !== oldSig;

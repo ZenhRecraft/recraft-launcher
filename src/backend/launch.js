@@ -108,6 +108,23 @@ function requiredJavaMajor(mc) {
   return 17;
 }
 
+/**
+ * Logo du serveur (PNG 64x64 en base64) pour l'entrée du menu multijoueur, à
+ * partir du logo du thème. Renvoie "" si indisponible (jamais bloquant).
+ */
+function serverIconBase64(config) {
+  try {
+    const { nativeImage } = require("electron");
+    const t = config.theme || {};
+    const rel = t.serverIcon || t.logo || "assets/logo.png";
+    const img = nativeImage.createFromPath(path.join(paths.themeDir, rel));
+    if (img.isEmpty()) return "";
+    return img.resize({ width: 64, height: 64, quality: "best" }).toPNG().toString("base64");
+  } catch {
+    return "";
+  }
+}
+
 /** Normalise les événements de progression MCLC (download-status n'a pas 'task'). */
 function normProgress(p) {
   if (p && p.task === undefined && p.current !== undefined) {
@@ -199,7 +216,9 @@ async function launchGame(token, config, emit, options = {}) {
   try {
     const servers = configStore.serversOf(config);
     if (servers.length) {
-      const r = serverList.ensureServers(gameDir, servers);
+      const icon = serverIconBase64(config);
+      const aliases = Array.isArray(config.serverAliases) ? config.serverAliases : [];
+      const r = serverList.ensureServers(gameDir, servers, { aliases, icon });
       if (r.changed) {
         emit({ type: "log", payload: `Serveurs multijoueur à jour : ${servers.map((s) => s.address).join(", ")}` });
       }

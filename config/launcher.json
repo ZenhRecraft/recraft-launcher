@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.4.1",
+  "version": "1.4.2",
 
   "minecraft": {
     "version": "1.21.1",
@@ -55,6 +55,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.4.2",
+      "date": "2 septembre 2026",
+      "changes": [
+        "Nettoyage automatique des fichiers d'une saison précédente au changement de pack (écran de chargement et ressources corrigés)",
+        "Menu multijoueur : logo RE:CRAFT sur le serveur et fin des doublons"
+      ]
+    },
     {
       "version": "1.4.1",
       "date": "2 septembre 2026",
@@ -162,6 +170,9 @@
   "servers": [
     { "name": "RE:CRAFT", "address": "recraft.fr" }
   ],
+
+  "_comment_serverAliases": "Anciennes adresses du serveur (saisons précédentes / IP interne du lobby) à retirer du menu multijoueur pour éviter les doublons.",
+  "serverAliases": ["play.recraft.fr", "play2.recraft.fr", "10.10.10.70:25565", "10.10.10.70"],
 
   "statusServers": [
     { "_comment": "Serveurs pingués pour le compteur de joueurs (somme). Distincts du lobby ci-dessus. Adresse au format hote:port.", "name": "Serveur 1", "address": "s1.recraft.fr:25567" },

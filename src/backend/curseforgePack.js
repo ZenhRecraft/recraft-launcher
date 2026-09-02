@@ -55,6 +55,13 @@ function sha1File(file) {
 const CF_MARKER = ".recraft-cf.json";
 const CONCURRENCY = 6;
 
+// Dossiers d'overrides = 100% contenu du pack (aucun fichier joueur) : on les
+// PURGE avant de réextraire, sinon des fichiers d'un ANCIEN pack subsistent
+// (scripts kubejs orphelins -> crash, branding SkyFactory -> écran de chargement
+// et packs de ressources erronés). config/ n'est PAS purgé en entier (réglages
+// joueur + configs générées à l'exécution) : seuls ses sous-dossiers de branding.
+const CLEAN_ON_UPDATE = ["kubejs", "global_packs", "config/fancymenu", "config/drippyloadingscreen"];
+
 function joinUrl(base, rel) {
   return base.replace(/\/+$/, "") + "/" + rel.replace(/^\/+/, "");
 }
@@ -107,10 +114,11 @@ async function readMarker(gameDir) {
 async function writeMarker(gameDir, modpackFileId) {
   await fsp.writeFile(
     path.join(gameDir, CF_MARKER),
-    // kubejsClean : marque que kubejs a été (re)construit proprement depuis le
-    // pack (nettoyage des scripts obsolètes). Absent sur les anciennes instances
-    // -> un nettoyage unique est forcé au prochain lancement.
-    JSON.stringify({ modpackFileId, kubejsClean: true, syncedAt: new Date().toISOString() }, null, 2),
+    // overridesClean : marque que les dossiers d'overrides ont été purgés+réextraits
+    // proprement depuis le pack (voir CLEAN_ON_UPDATE). Absent sur les anciennes
+    // instances (y compris 1.4.1 qui ne nettoyait que kubejs) -> un nettoyage unique
+    // est forcé au prochain lancement.
+    JSON.stringify({ modpackFileId, overridesClean: true, syncedAt: new Date().toISOString() }, null, 2),
     "utf-8"
   );
 }
@@ -177,10 +185,10 @@ async function sync(gameDir, opts, emit) {
   await fsp.mkdir(path.join(gameDir, "mods"), { recursive: true });
 
   // 1) Overrides (config, kubejs, …) : à l'installation/mise à jour, OU une fois
-  //    sur les instances synchronisées avant le correctif de nettoyage kubejs
-  //    (marker.kubejsClean absent) pour purger d'éventuels scripts obsolètes.
+  //    sur les instances synchronisées avant le correctif (marker.overridesClean
+  //    absent) pour purger d'éventuels fichiers d'overrides obsolètes.
   let overrideMods = new Set();
-  const doOverrides = isUpdate || !marker.kubejsClean;
+  const doOverrides = isUpdate || !marker.overridesClean;
   if (doOverrides) {
     emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
     try {
@@ -190,12 +198,13 @@ async function sync(gameDir, opts, emit) {
         const got = crypto.createHash("sha1").update(zipBuf).digest("hex");
         if (got !== payload.modpackSha1) throw new Error("intégrité du modpack");
       }
-      // Nettoie kubejs de l'ANCIEN pack avant de réappliquer : les scripts
-      // obsolètes (référençant des mods retirés) plantent au démarrage et
-      // peuvent BLOQUER le jeu (écran d'erreur KubeJS). kubejs = 100% contenu
-      // du pack (aucun fichier joueur), donc suppression sûre. On ne le fait
-      // qu'après avoir téléchargé+vérifié le zip (sinon on ne le ré-extrait pas).
-      await fsp.rm(path.join(gameDir, "kubejs"), { recursive: true, force: true }).catch(() => {});
+      // Purge les dossiers d'overrides de l'ANCIEN pack avant de réextraire ceux
+      // du nouveau : évite les fichiers orphelins (scripts kubejs -> crash,
+      // branding d'une saison précédente -> écran de chargement erroné). On ne le
+      // fait qu'après avoir téléchargé+vérifié le zip (sinon on ne réextrait pas).
+      for (const rel of CLEAN_ON_UPDATE) {
+        await fsp.rm(path.join(gameDir, rel), { recursive: true, force: true }).catch(() => {});
+      }
       overrideMods = await applyOverrides(zipBuf, gameDir, emit);
     } catch (e) {
       emit({ type: "log", payload: "Overrides ignorés (" + e.message + ")" });
