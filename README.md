@@ -1,6 +1,6 @@
 # Recraft Launcher
 
-Launcher Minecraft **Java** customisable pour le serveur **Recraft** — lance un modpack **Forge 1.20.1**, connexion via compte **Microsoft**, modpack et mods gérés manuellement.
+Launcher Minecraft **Java** customisable pour le serveur **Recraft** — lance un modpack **NeoForge 1.21.1**, connexion via compte **Microsoft**, modpack et mods gérés manuellement. (Forge 1.20.x reste géré pour les modpacks plus anciens.)
 
 ---
 
@@ -29,7 +29,7 @@ Tout se passe dans le dossier **`pack/`** (la source de vérité) :
 ```
 pack/
   manifest.json              ← règles de synchro + VERSION du pack
-  forge/                     ← l'installateur Forge 1.20.1 (.jar)
+  forge/                     ← l'installateur du loader (NeoForge 1.21.1 ou Forge) (.jar)
   mods/                      ← déposez vos mods .jar ici
   config/  kubejs/  defaultconfigs/  resourcepacks/  shaderpacks/  scripts/
 ```
@@ -47,10 +47,18 @@ pack/
 ### Changer complètement de modpack
 Remplacez le contenu de `pack/mods/` + `pack/config/`, mettez à jour `forge/` si besoin, incrémentez `packVersion`. C'est tout.
 
-### Forge
-1. Téléchargez l'installateur **1.20.1** sur https://files.minecraftforge.net/
+### Loader (NeoForge ou Forge)
+NeoForge (Minecraft 1.20.5+ / 1.21+) :
+1. Téléchargez l'installateur sur https://projects.neoforged.net/neoforged/neoforge
+2. Placez `neoforge-XX.X.X-installer.jar` dans `pack/forge/`.
+3. Dans `config/launcher.json` → `minecraft` : `loader: "neoforge"`, `neoforgeVersion`, `loaderVersionId` (ex. `neoforge-21.1.248`), `neoforgeInstaller`, `javaMajor: 21`.
+
+Le launcher lance l'installateur NeoForge officiel au premier démarrage (client patché + version générée), puis lance la version via le mode custom. Java 21 est téléchargé et géré automatiquement.
+
+Forge (Minecraft 1.20.1 et antérieurs) :
+1. Téléchargez l'installateur sur https://files.minecraftforge.net/
 2. Placez `forge-1.20.1-XX.X.X-installer.jar` dans `pack/forge/`.
-3. Renseignez son nom dans `config/launcher.json` → `minecraft.forgeInstaller` et `forgeVersion`.
+3. Dans `config/launcher.json` → `minecraft` : `loader: "forge"`, `forgeInstaller`, `forgeVersion`.
 
 ---
 
@@ -137,7 +145,7 @@ Disponibles dans l'onglet *Paramètres*, persistés dans
 - **RAM** min / max allouée à la JVM
 - **Résolution** + plein écran
 - **Arguments JVM** (avancé)
-- **Chemin Java** (vide = auto ; **Forge 1.20.1 nécessite Java 17+**)
+- **Chemin Java** (vide = auto ; **NeoForge 1.21.1 nécessite Java 21+**, Forge 1.20.1 Java 17+)
 - **Dossier du jeu** personnalisé
 - Garder le launcher ouvert après le lancement
 
@@ -169,5 +177,5 @@ launcher/
 > fenêtre et l'installateur.
 
 ## ❗ Prérequis joueur
-- **Java 17+** installé (ou configuré dans Paramètres). Forge 1.20.1 l'exige.
+- **Java 21+** pour NeoForge 1.21.1 (téléchargé automatiquement si absent ; ou configuré dans Paramètres).
 - Un compte **Minecraft Java** Microsoft valide.
