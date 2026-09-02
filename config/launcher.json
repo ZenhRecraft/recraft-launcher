@@ -27,7 +27,7 @@
   },
 
   "content": {
-    "slogan": "Bienvenue sur RE:CRAFT\nSaison 10",
+    "slogan": "Bienvenue sur RE:CRAFT\nSaison 10 sur All the Mons",
     "voteUrl": "https://recraft.fr/polls",
     "voteRewardUrl": "https://recraft.fr/vote",
     "news": [
@@ -175,6 +175,7 @@
       { "label": "Ouverture officielle · tous (15h)", "date": "2026-09-05" }
     ],
     "list": [
+      { "n": 10, "name": "All the Mons (ATMons)", "style": "Kitchen-sink Cobblemon + All The Mods : capture et combats de créatures, tech et magie à grande échelle." },
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
       { "n": 2, "name": "Prominence II", "style": "RPG-aventure (Hasturian Era) : classes, quêtes scénarisées et grande exploration." },
       { "n": 3, "name": "FTB Stoneblock 4", "style": "Skyblock souterrain enfermé dans la pierre : automatisation, tech et minage infini." },
