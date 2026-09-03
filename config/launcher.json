@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.4.3",
+  "version": "1.4.4",
 
   "minecraft": {
     "version": "1.21.1",
@@ -55,6 +55,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.4.4",
+      "date": "3 septembre 2026",
+      "changes": [
+        "Correction d'un cas où les fichiers du modpack (scripts, menu) pouvaient rester incomplets après une synchronisation interrompue",
+        "Réparation automatique des installations concernées au prochain lancement"
+      ]
+    },
     {
       "version": "1.4.3",
       "date": "3 septembre 2026",

@@ -55,6 +55,14 @@ function sha1File(file) {
 const CF_MARKER = ".recraft-cf.json";
 const CONCURRENCY = 6;
 
+// Version du schéma d'extraction des overrides. À incrémenter quand un correctif
+// doit RÉPARER les instances déjà synchronisées : une instance dont le marqueur
+// porte un schéma inférieur force une réextraction unique au prochain lancement.
+// v2 : soigne les instances figées par l'ancien bug (un échec d'extraction par
+// fichier avortait tout, puis le marqueur était écrit "propre" -> kubejs/fancymenu
+// définitivement manquants -> désync de registre au join + menu non personnalisé).
+const OVERRIDES_SCHEMA = 2;
+
 // Dossiers d'overrides = 100% contenu du pack (aucun fichier joueur) : on les
 // PURGE avant de réextraire, sinon des fichiers d'un ANCIEN pack subsistent
 // (scripts kubejs orphelins -> crash, branding SkyFactory -> écran de chargement
@@ -111,14 +119,19 @@ async function readMarker(gameDir) {
   try { return JSON.parse(await fsp.readFile(path.join(gameDir, CF_MARKER), "utf-8")); }
   catch { return { modpackFileId: null }; }
 }
-async function writeMarker(gameDir, modpackFileId) {
+async function writeMarker(gameDir, modpackFileId, overridesClean = true) {
+  // Le schéma n'est estampillé QUE si les overrides sont propres : une extraction
+  // ratée laisse un schéma < courant -> réextraction forcée au prochain lancement.
+  const overridesSchema = overridesClean ? OVERRIDES_SCHEMA : 0;
   await fsp.writeFile(
     path.join(gameDir, CF_MARKER),
     // overridesClean : marque que les dossiers d'overrides ont été purgés+réextraits
     // proprement depuis le pack (voir CLEAN_ON_UPDATE). Absent sur les anciennes
     // instances (y compris 1.4.1 qui ne nettoyait que kubejs) -> un nettoyage unique
-    // est forcé au prochain lancement.
-    JSON.stringify({ modpackFileId, overridesClean: true, syncedAt: new Date().toISOString() }, null, 2),
+    // est forcé au prochain lancement. Mis à false si l'extraction des overrides a
+    // échoué (téléchargement/zip illisible) -> une nouvelle tentative est forcée au
+    // prochain lancement plutôt que de figer une instance aux overrides manquants.
+    JSON.stringify({ modpackFileId, overridesClean, overridesSchema, syncedAt: new Date().toISOString() }, null, 2),
     "utf-8"
   );
 }
@@ -128,12 +141,21 @@ async function listJars(dir) {
   catch { return []; }
 }
 
-/** Extrait overrides/* du zip du modpack vers gameDir. Renvoie le set des mods d'override. */
-async function applyOverrides(zipBuf, gameDir, emit) {
+/**
+ * Extrait overrides/* du zip du modpack vers gameDir. Renvoie le set des mods
+ * d'override. TOLÉRANT AUX ÉCHECS PAR FICHIER : un fichier illisible dans le zip
+ * ou verrouillé/en lecture seule sur le disque (ex. config/*.data.json généré à
+ * l'exécution) est ignoré et journalisé, mais N'INTERROMPT PAS l'extraction des
+ * autres (kubejs, fancymenu…). Un échec global de cette fonction laisserait
+ * l'instance avec des dossiers purgés puis vides (kubejs manquant -> désync de
+ * registre au join, layout fancymenu manquant), c'est donc à éviter absolument.
+ * @param {import("adm-zip")} zip archive déjà ouverte (validée avant la purge).
+ */
+async function applyOverrides(zip, gameDir, emit) {
   const overrideMods = new Set();
-  const zip = new AdmZip(zipBuf);
   const entries = zip.getEntries();
   let count = 0;
+  const failed = [];
   for (const e of entries) {
     if (e.isDirectory) continue;
     if (!e.entryName.startsWith("overrides/")) continue;
@@ -142,12 +164,29 @@ async function applyOverrides(zipBuf, gameDir, emit) {
     // Anti-zip-slip : rejette toute entrée qui sortirait de gameDir.
     const dest = safeResolve(gameDir, rel);
     if (!dest) { if (emit) emit({ type: "log", payload: `Override ignoré (chemin non sûr) : ${e.entryName}` }); continue; }
-    await fsp.mkdir(path.dirname(dest), { recursive: true });
-    await fsp.writeFile(dest, e.getData());
-    count++;
-    if (/^mods\/.+\.jar$/i.test(rel)) overrideMods.add(path.basename(rel));
+    try {
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      const data = e.getData();
+      try {
+        await fsp.writeFile(dest, data);
+      } catch (werr) {
+        // Fichier existant verrouillé ou en lecture seule : on le retire (force
+        // ignore l'attribut lecture seule sous Windows) puis on réécrit une fois.
+        await fsp.rm(dest, { force: true }).catch(() => {});
+        await fsp.writeFile(dest, data);
+      }
+      count++;
+      if (/^mods\/.+\.jar$/i.test(rel)) overrideMods.add(path.basename(rel));
+    } catch (err) {
+      failed.push(rel);
+      if (emit && failed.length <= 5) {
+        emit({ type: "log", payload: `Override ignoré (${err.code || err.message}) : ${rel}` });
+      }
+    }
   }
-  if (emit) emit({ type: "log", payload: `Overrides appliqués : ${count} fichier(s)` });
+  if (emit) {
+    emit({ type: "log", payload: `Overrides appliqués : ${count} fichier(s)` + (failed.length ? `, ${failed.length} ignoré(s)` : "") });
+  }
   return overrideMods;
 }
 
@@ -188,7 +227,15 @@ async function sync(gameDir, opts, emit) {
   //    sur les instances synchronisées avant le correctif (marker.overridesClean
   //    absent) pour purger d'éventuels fichiers d'overrides obsolètes.
   let overrideMods = new Set();
-  const doOverrides = isUpdate || !marker.overridesClean;
+  // Réextraction si : nouveau pack, instance jamais nettoyée, OU marqueur d'un
+  // schéma antérieur (migration one-shot qui répare les instances figées, cf.
+  // OVERRIDES_SCHEMA).
+  const doOverrides = isUpdate || !marker.overridesClean || marker.overridesSchema !== OVERRIDES_SCHEMA;
+  // Vrai seulement si les overrides ont été (ré)appliqués avec succès. Si l'étape
+  // échoue AVANT extraction (téléchargement/intégrité/zip illisible), on ne marque
+  // PAS l'instance comme propre -> nouvelle tentative au prochain lancement, plutôt
+  // que de figer une instance aux dossiers d'overrides purgés puis vides.
+  let overridesApplied = !doOverrides;
   if (doOverrides) {
     emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
     try {
@@ -198,14 +245,18 @@ async function sync(gameDir, opts, emit) {
         const got = crypto.createHash("sha1").update(zipBuf).digest("hex");
         if (got !== payload.modpackSha1) throw new Error("intégrité du modpack");
       }
+      // Ouvre+valide l'archive AVANT la purge : un zip illisible ne doit jamais
+      // laisser l'instance avec des dossiers d'overrides vides.
+      const zip = new AdmZip(zipBuf);
+      zip.getEntries();
       // Purge les dossiers d'overrides de l'ANCIEN pack avant de réextraire ceux
       // du nouveau : évite les fichiers orphelins (scripts kubejs -> crash,
-      // branding d'une saison précédente -> écran de chargement erroné). On ne le
-      // fait qu'après avoir téléchargé+vérifié le zip (sinon on ne réextrait pas).
+      // branding d'une saison précédente -> écran de chargement erroné).
       for (const rel of CLEAN_ON_UPDATE) {
         await fsp.rm(path.join(gameDir, rel), { recursive: true, force: true }).catch(() => {});
       }
-      overrideMods = await applyOverrides(zipBuf, gameDir, emit);
+      overrideMods = await applyOverrides(zip, gameDir, emit);
+      overridesApplied = true;
     } catch (e) {
       emit({ type: "log", payload: "Overrides ignorés (" + e.message + ")" });
     }
@@ -282,7 +333,7 @@ async function sync(gameDir, opts, emit) {
     }
   }
 
-  await writeMarker(gameDir, payload.modpackFileId);
+  await writeMarker(gameDir, payload.modpackFileId, overridesApplied);
   return {
     ok: true,
     modpackFileId: payload.modpackFileId,
