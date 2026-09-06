@@ -23,6 +23,7 @@ function setStatus(text) { $("#status-text").textContent = text || ""; }
 // Libellé lisible de la phase de téléchargement (barre de progression).
 const PHASE_LABELS = {
   mods: "mods", modpack: "modpack",
+  overrides: "configs", extraction: "extraction des configs",
   assets: "ressources Minecraft", "assets-copy": "ressources Minecraft",
   natives: "bibliothèques natives", classes: "bibliothèques", libraries: "bibliothèques",
   forge: "Forge", client: "client Minecraft",

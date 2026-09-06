@@ -104,6 +104,57 @@ async function downloadTo(url, dest, attempts = 3) {
   throw lastErr;
 }
 
+/**
+ * Télécharge une URL en Buffer AVEC progression et anti-blocage. Émet des events
+ * `progress {type: phase, task: octets reçus, total}` pour alimenter la barre du
+ * launcher (sinon l'étape overrides de 136 Mo paraît figée). Un silence réseau de
+ * plus de STALL_MS annule et relance le téléchargement (jusqu'à `attempts` fois),
+ * pour ne pas rester bloqué indéfiniment sur une connexion qui a calé.
+ */
+async function fetchBufferProgress(url, emit, phase, attempts = 3) {
+  const STALL_MS = 30000;
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    let reader;
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const total = Number(res.headers.get("content-length")) || 0;
+      if (!res.body || typeof res.body.getReader !== "function") {
+        return Buffer.from(await res.arrayBuffer()); // repli sans streaming
+      }
+      reader = res.body.getReader();
+      const chunks = [];
+      let received = 0, lastTick = 0;
+      for (;;) {
+        let timer;
+        const timeoutP = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("délai dépassé")), STALL_MS); });
+        let r;
+        try { r = await Promise.race([reader.read(), timeoutP]); }
+        finally { clearTimeout(timer); }
+        if (r.done) break;
+        chunks.push(Buffer.from(r.value));
+        received += r.value.length;
+        const now = Date.now();
+        if (emit && total && now - lastTick > 150) {
+          lastTick = now;
+          emit({ type: "progress", payload: { type: phase, task: received, total } });
+        }
+      }
+      if (emit && total) emit({ type: "progress", payload: { type: phase, task: total, total } });
+      return Buffer.concat(chunks);
+    } catch (e) {
+      lastErr = e;
+      try { if (reader) await reader.cancel(); } catch { /* ignore */ }
+      if (i < attempts - 1) {
+        if (emit) emit({ type: "log", payload: `Overrides : reprise du téléchargement (${e.message})` });
+        await delay(800 * (i + 1));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function runPool(items, concurrency, worker) {
   let idx = 0;
   const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
@@ -153,14 +204,16 @@ async function listJars(dir) {
  */
 async function applyOverrides(zip, gameDir, emit) {
   const overrideMods = new Set();
-  const entries = zip.getEntries();
-  let count = 0;
+  // Fichiers d'overrides uniquement (pour une progression fiable côté launcher :
+  // extraire ~9300 fichiers prend du temps et paraissait figé sans retour).
+  const files = zip.getEntries().filter(
+    (e) => !e.isDirectory && e.entryName.startsWith("overrides/") && e.entryName.slice("overrides/".length)
+  );
+  const totalFiles = files.length;
+  let count = 0, lastTick = 0;
   const failed = [];
-  for (const e of entries) {
-    if (e.isDirectory) continue;
-    if (!e.entryName.startsWith("overrides/")) continue;
+  for (const e of files) {
     const rel = e.entryName.slice("overrides/".length);
-    if (!rel) continue;
     // Anti-zip-slip : rejette toute entrée qui sortirait de gameDir.
     const dest = safeResolve(gameDir, rel);
     if (!dest) { if (emit) emit({ type: "log", payload: `Override ignoré (chemin non sûr) : ${e.entryName}` }); continue; }
@@ -183,7 +236,14 @@ async function applyOverrides(zip, gameDir, emit) {
         emit({ type: "log", payload: `Override ignoré (${err.code || err.message}) : ${rel}` });
       }
     }
+    // Progression d'extraction (throttlée) : la barre avance au lieu de figer.
+    const now = Date.now();
+    if (emit && now - lastTick > 200) {
+      lastTick = now;
+      emit({ type: "progress", payload: { type: "extraction", task: count + failed.length, total: totalFiles } });
+    }
   }
+  if (emit) emit({ type: "progress", payload: { type: "extraction", task: totalFiles, total: totalFiles } });
   if (emit) {
     emit({ type: "log", payload: `Overrides appliqués : ${count} fichier(s)` + (failed.length ? `, ${failed.length} ignoré(s)` : "") });
   }
@@ -239,7 +299,7 @@ async function sync(gameDir, opts, emit) {
   if (doOverrides) {
     emit({ type: "status", payload: "Téléchargement des configs (overrides)…" });
     try {
-      const zipBuf = Buffer.from(await (await fetch(payload.modpackUrl)).arrayBuffer());
+      const zipBuf = await fetchBufferProgress(payload.modpackUrl, emit, "overrides");
       // Empreinte du modpack (signée) : rejette un zip d'overrides altéré.
       if (payload.modpackSha1) {
         const got = crypto.createHash("sha1").update(zipBuf).digest("hex");
