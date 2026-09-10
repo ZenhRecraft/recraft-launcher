@@ -73,18 +73,48 @@ async function ensureLauncherProfiles(gameDir) {
   await fsp.writeFile(f, JSON.stringify({ profiles: {}, selectedProfile: "", clientToken: "recraft" }, null, 2), "utf8");
 }
 
+// Manifeste officiel des versions Minecraft (repli si l'installateur NeoForge n'a
+// pas écrit le profil vanilla).
+const MOJANG_VERSION_MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+
+/**
+ * Récupère le profil vanilla (versions/<mc>/<mc>.json) depuis Mojang et l'écrit
+ * sur le disque. Sert quand l'installateur NeoForge s'est arrêté avant de créer
+ * ce fichier (installation partielle), ce qui laissait l'instance bloquée.
+ */
+async function fetchVanillaVersionJson(gameDir, mcVersion, emit) {
+  if (emit) emit({ type: "status", payload: `Récupération du profil Minecraft ${mcVersion}…` });
+  const manRes = await fetch(MOJANG_VERSION_MANIFEST, { cache: "no-store" });
+  if (!manRes.ok) throw new Error(`Manifeste Mojang inaccessible (HTTP ${manRes.status}).`);
+  const man = await manRes.json();
+  const entry = (man.versions || []).find((v) => v.id === mcVersion);
+  if (!entry || !entry.url) throw new Error(`Version Minecraft ${mcVersion} absente du manifeste Mojang.`);
+  const vRes = await fetch(entry.url);
+  if (!vRes.ok) throw new Error(`Profil Minecraft ${mcVersion} inaccessible (HTTP ${vRes.status}).`);
+  const vjson = await vRes.json();
+  const dest = path.join(gameDir, "versions", mcVersion, mcVersion + ".json");
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  await fsp.writeFile(dest, JSON.stringify(vjson), "utf8");
+  return vjson;
+}
+
 /** Télécharge le jar client vanilla à versions/<mc>/<mc>.jar s'il manque. */
 async function ensureVanillaJar(gameDir, mcVersion, emit) {
   const dest = path.join(gameDir, "versions", mcVersion, mcVersion + ".jar");
+  const vjsonPath = path.join(gameDir, "versions", mcVersion, mcVersion + ".json");
+
+  // Lit le profil vanilla ; s'il manque ou est incomplet (installation NeoForge
+  // partielle), on le récupère depuis Mojang pour ne pas rester bloqué.
+  let j = null;
+  try { j = JSON.parse(await fsp.readFile(vjsonPath, "utf8")); } catch {}
+  if (!j || !j.downloads || !j.downloads.client || !j.downloads.client.url) {
+    j = await fetchVanillaVersionJson(gameDir, mcVersion, emit);
+  }
+
   if (await fileExists(dest)) return dest;
 
-  const vjson = path.join(gameDir, "versions", mcVersion, mcVersion + ".json");
-  let url = null;
-  try {
-    const j = JSON.parse(await fsp.readFile(vjson, "utf8"));
-    url = j && j.downloads && j.downloads.client && j.downloads.client.url;
-  } catch {}
-  if (!url) throw new Error(`Client Minecraft ${mcVersion} introuvable (json manquant après installation NeoForge).`);
+  const url = j && j.downloads && j.downloads.client && j.downloads.client.url;
+  if (!url) throw new Error(`Client Minecraft ${mcVersion} introuvable (URL client absente du profil).`);
 
   if (emit) emit({ type: "status", payload: `Téléchargement du client Minecraft ${mcVersion}…` });
   const res = await fetch(url);

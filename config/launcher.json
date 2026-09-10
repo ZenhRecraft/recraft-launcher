@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.4.5",
+  "version": "1.4.6",
 
   "minecraft": {
     "version": "1.21.1",
@@ -55,6 +55,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.4.6",
+      "date": "10 septembre 2026",
+      "changes": [
+        "Utilisation systématique de Java 21 (un Java plus récent installé sur le PC n'est plus choisi par erreur, ce qui évitait des crashs)",
+        "Réparation automatique d'une installation NeoForge incomplète (profil Minecraft récupéré tout seul)"
+      ]
+    },
     {
       "version": "1.4.5",
       "date": "7 septembre 2026",

@@ -85,10 +85,16 @@ function javaCandidates(userPath) {
   return [...new Set(out)];
 }
 
-/** Trouve un Java SYSTÈME de version >= major, ou null (on téléchargera alors un Java géré). */
+/**
+ * Trouve un Java SYSTÈME dont la version majeure correspond EXACTEMENT à `major`,
+ * ou null (on téléchargera alors un Java géré). Le major doit être exact : une
+ * version plus récente casse le chargement des mods (ex. NeoForge 21.1.x n'accepte
+ * pas Java 22+, ce qui provoque des crashs d'initialisation). Un Java système
+ * trop récent est donc ignoré au profit du Java géré à la bonne version.
+ */
 function findSystemJava(major, userPath) {
   for (const cand of javaCandidates(userPath)) {
-    if (javaMajorVersion(probeExe(cand)) >= major) return cand;
+    if (javaMajorVersion(probeExe(cand)) === major) return cand;
   }
   return null;
 }
