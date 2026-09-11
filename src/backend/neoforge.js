@@ -156,13 +156,46 @@ async function ensureVanillaJar(gameDir, mcVersion, emit) {
   return dest;
 }
 
-/** Lance l'installateur NeoForge (une seule fois) si la version n'est pas déjà installée. */
+/**
+ * Vrai si le client patché produit par les "processors" de l'installateur NeoForge
+ * est présent : libraries/net/minecraft/client/<neoform>/client-<neoform>-srg.jar
+ * (les classes net.minecraft du jeu). Son absence = installation INCOMPLÈTE malgré
+ * un profil neoforge écrit -> net.minecraft introuvable au lancement, tous les mods
+ * échouent. On considère un jar > 4 Mo comme valide.
+ */
+function processedClientPresent(gameDir) {
+  const base = path.join(gameDir, "libraries", "net", "minecraft", "client");
+  let dirs = [];
+  try { dirs = fs.readdirSync(base); } catch { return false; }
+  for (const d of dirs) {
+    const srg = path.join(base, d, `client-${d}-srg.jar`);
+    try { if (fs.statSync(srg).size > 4_000_000) return true; } catch { /* absent */ }
+  }
+  return false;
+}
+
+/**
+ * Lance l'installateur NeoForge si la version n'est pas installée OU si son client
+ * patché est manquant (install partielle : profil écrit mais processors non aboutis,
+ * souvent à cause d'un antivirus ou d'un téléchargement interrompu). Dans ce dernier
+ * cas on nettoie les sorties partielles pour forcer une régénération propre.
+ */
 async function install(gameDir, { installerPath, javaExe, versionId }, emit) {
   const versionJson = path.join(gameDir, "versions", versionId, versionId + ".json");
-  if (await fileExists(versionJson)) return; // déjà installé
+  const hasJson = await fileExists(versionJson);
+  if (hasJson && processedClientPresent(gameDir)) return; // installé ET complet
 
   if (!installerPath || !(await fileExists(installerPath))) {
     throw new Error("Installateur NeoForge introuvable. Réessaie (le serveur de pack doit être joignable au premier lancement).");
+  }
+
+  // Install partielle détectée : purge les sorties (profil + client patché + neoform)
+  // pour que l'installateur refasse réellement les processors au lieu de les sauter.
+  if (hasJson) {
+    if (emit) emit({ type: "log", payload: "Installation NeoForge incomplète (client patché absent) -> réinstallation propre." });
+    for (const rel of [path.join("versions", versionId), path.join("libraries", "net", "minecraft", "client"), path.join("libraries", "net", "neoforged", "neoform")]) {
+      await fsp.rm(path.join(gameDir, rel), { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   await fsp.mkdir(gameDir, { recursive: true });
@@ -171,9 +204,12 @@ async function install(gameDir, { installerPath, javaExe, versionId }, emit) {
   if (emit) emit({ type: "status", payload: "Installation de NeoForge (première fois, peut prendre une minute)…" });
   const java = consoleJava(javaExe);
   const r = await run(java, ["-jar", installerPath, "--installClient", gameDir], emit);
-  if (r.code !== 0 || !(await fileExists(versionJson))) {
+  // Succès = code 0 + profil écrit + client patché réellement produit (sinon net.minecraft
+  // manquerait au lancement, ce qui est plus déroutant qu'une erreur claire ici).
+  if (r.code !== 0 || !(await fileExists(versionJson)) || !processedClientPresent(gameDir)) {
     const tail = (r.out || "").split(/\r?\n/).filter(Boolean).slice(-6).join(" | ");
-    throw new Error("Installation de NeoForge échouée" + (tail ? " : " + tail : "."));
+    const why = !processedClientPresent(gameDir) ? " (client Minecraft patché non généré : antivirus ou téléchargement interrompu ?)" : "";
+    throw new Error("Installation de NeoForge échouée" + why + (tail ? " : " + tail : "."));
   }
   if (emit) emit({ type: "log", payload: "NeoForge installé." });
 }

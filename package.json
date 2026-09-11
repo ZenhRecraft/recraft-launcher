@@ -1,6 +1,6 @@
 {
   "name": "recraft-launcher",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "description": "Launcher Minecraft customisable pour le serveur Recraft (NeoForge 1.21.1)",
   "main": "main.js",
   "author": "Recraft",
