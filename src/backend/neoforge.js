@@ -24,7 +24,19 @@
 const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
+const crypto = require("crypto");
 const { spawn } = require("child_process");
+
+/** SHA-1 d'un fichier (empreinte pour vérifier l'intégrité d'un jar). */
+function sha1File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash("sha1");
+    const s = fs.createReadStream(file);
+    s.on("error", reject);
+    s.on("data", (d) => h.update(d));
+    s.on("end", () => resolve(h.digest("hex")));
+  });
+}
 
 /** javaw.exe -> java.exe (Windows) pour récupérer la sortie console de l'installateur. */
 function consoleJava(javaExe) {
@@ -110,17 +122,37 @@ async function ensureVanillaJar(gameDir, mcVersion, emit) {
   if (!j || !j.downloads || !j.downloads.client || !j.downloads.client.url) {
     j = await fetchVanillaVersionJson(gameDir, mcVersion, emit);
   }
-
-  if (await fileExists(dest)) return dest;
-
-  const url = j && j.downloads && j.downloads.client && j.downloads.client.url;
+  const client = j && j.downloads && j.downloads.client;
+  const url = client && client.url;
   if (!url) throw new Error(`Client Minecraft ${mcVersion} introuvable (URL client absente du profil).`);
+
+  // Un jar déjà présent est VÉRIFIÉ (taille + sha1), pas seulement supposé exister :
+  // un client tronqué/corrompu d'une tentative précédente casse tout le classpath
+  // (net.minecraft introuvable -> le mod 'minecraft' manque -> tous les mods échouent).
+  if (await fileExists(dest)) {
+    let ok = true;
+    try {
+      if (client.size) { const st = await fsp.stat(dest); if (st.size !== client.size) ok = false; }
+      if (ok && client.sha1) { ok = (await sha1File(dest)) === client.sha1; }
+    } catch { ok = false; }
+    if (ok) return dest;
+    if (emit) emit({ type: "log", payload: `Client Minecraft ${mcVersion} corrompu -> re-téléchargement.` });
+    await fsp.rm(dest, { force: true }).catch(() => {});
+  }
 
   if (emit) emit({ type: "status", payload: `Téléchargement du client Minecraft ${mcVersion}…` });
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Téléchargement du client ${mcVersion} échoué (HTTP ${res.status}).`);
   await fsp.mkdir(path.dirname(dest), { recursive: true });
   await fsp.writeFile(dest, Buffer.from(await res.arrayBuffer()));
+  // Vérifie l'intégrité du téléchargement : un jar tronqué ne doit jamais rester.
+  if (client.sha1) {
+    const got = await sha1File(dest);
+    if (got !== client.sha1) {
+      await fsp.rm(dest, { force: true }).catch(() => {});
+      throw new Error(`Client Minecraft ${mcVersion} corrompu après téléchargement (empreinte invalide).`);
+    }
+  }
   return dest;
 }
 

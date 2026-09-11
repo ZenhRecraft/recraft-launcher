@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.4.6",
+  "version": "1.4.7",
 
   "minecraft": {
     "version": "1.21.1",
@@ -55,6 +55,13 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.4.7",
+      "date": "11 septembre 2026",
+      "changes": [
+        "Vérification de l'intégrité du client Minecraft et re-téléchargement automatique s'il est corrompu (corrige un blocage où aucun mod ne se chargeait)"
+      ]
+    },
     {
       "version": "1.4.6",
       "date": "10 septembre 2026",
