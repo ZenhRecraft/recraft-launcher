@@ -1,0 +1,23 @@
+# Error log
+
+## [2026-09-09 15:27] — Client crash: "Registry is already frozen" (cobblenav)
+**Context:** A player's client crashed during initial resource/model load (NeoForge loading overlay), MC 1.21.1 / NeoForge 21.1.248, season 10 pack.
+**Error:** `java.lang.ExceptionInInitializerError` -> `IllegalStateException: Registry is already frozen`, at `cobblenav 2.3.3 CobblenavItems.<clinit>` creating the Pokenav `Item`, triggered from `ModelBakery.<init>` whose mixin stack includes `modernfix perf.dynamic_resources.ModelBakeryMixin`.
+**Root cause:** The pack ships `mixin.perf.dynamic_resources=true` in `config/modernfix-mixins.properties` (ModernFix default is false). ModernFix dynamic resources restructures model baking so cobblenav's item class initializes and registers after the registries are frozen -> crash. Known ModernFix dynamic_resources x cobblenav incompatibility. Not a launcher bug: the launcher delivered the pack config faithfully.
+**Fix:** Set `mixin.perf.dynamic_resources=false` in `config/modernfix-mixins.properties`. Applied in the CurseForge authoring instance; the pack must be re-exported and republished so all players receive it (the launcher then delivers it via override sync).
+**Prevention:** Keep ModernFix `dynamic_resources` disabled while cobblenav is in the pack. When adding ModernFix perf toggles, test a full client model bake before shipping.
+
+Note observed (not the crash cause): the player ran Java 24 (Oracle) with Aikar flags; the pack targets Java 21. The launcher's managed runtime is Adoptium Java 21, so this client used a custom Java path or a different launcher. Recommend Java 21 for stability.
+
+### [2026-09-09 15:59] — Update: the real root cause is Java 24, not dynamic_resources
+Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin stack (confirmed: the modernfix dynamic_resources mixins are gone from the second crash's transformer list) but the client still crashed with the same `Registry is already frozen` in cobblenav's own `ModelBakeryMixin`. The distinguishing factor for the crashing client is **Java 24** (unsupported by NeoForge 21.1.x); non-crashing players run Java 21. Java 24 changes class-init ordering so cobblenav's `CobblenavItems` initializes at model-bake time (after the item registry froze) instead of during registration.
+**Launcher bug:** `findSystemJava` in `src/backend/launch.js` accepted any system Java with major `>= required` (line 91), so a machine with Java 24 was used instead of downloading the managed Java 21. Fixed to require the EXACT major (`=== major`); a too-new system Java is now ignored in favour of the managed runtime.
+**Fix for the player right now:** install Adoptium Temurin JRE 21 and set it in launcher Settings -> "Chemin Java", or uninstall Java 24. After the launcher fix ships, the launcher downloads and uses managed Java 21 automatically.
+
+## [2026-09-10] — Launch fails: "Client Minecraft 1.21.1 introuvable (json manquant après installation NeoForge)"
+**Context:** A launcher player could not start the game; error at launch prep (not in-game).
+**Error:** `neoforge.js ensureVanillaJar` could not find `versions/1.21.1/1.21.1.json`.
+**Root cause:** Partial NeoForge install: `install()` treats the install as done as soon as `versions/neoforge-21.1.248/neoforge-21.1.248.json` exists, but the vanilla `1.21.1.json` was missing (interrupted install, likely under the unsupported Java 24). On the next launch, install() skips, and ensureVanillaJar has no vanilla profile to read -> permanent failure.
+**Fix:** Made `ensureVanillaJar` self-healing: if the vanilla profile is missing or incomplete, fetch it from the Mojang version manifest (piston-meta) and write `versions/<mc>/<mc>.json`, then download the client jar. No longer depends on the NeoForge installer having produced the vanilla profile.
+**Player workaround (current release):** use Java 21, delete `%APPDATA%\RecraftLauncher\instance\versions`, relaunch for a clean NeoForge install.
+**Prevention:** Do not treat a NeoForge install as complete on the loader profile alone; the vanilla parent profile must also be present or recoverable.
