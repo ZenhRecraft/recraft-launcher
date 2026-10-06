@@ -13,17 +13,11 @@
   },
 
   "theme": {
-    "colors": {
-      "--accent": "#8b5cf6",
-      "--accent-2": "#a855f7",
-      "--accent-deep": "#4c1d95",
-      "--bg": "#0c0c1d",
-      "--text": "#e8e8f0",
-      "--text-dim": "#9d9dba"
-    },
+    "colors": {},
     "background": "assets/background.svg",
     "backgroundSize": "cover",
-    "logo": "assets/logo.png"
+    "logo": "assets/logo.png",
+    "logoFull": "assets/logo-full.png"
   },
 
   "content": {
@@ -48,9 +42,9 @@
       }
     ],
     "links": [
-      { "label": "🌐 Site web", "url": "https://recraft.fr" },
-      { "label": "💬 Discord", "url": "https://discord.gg/gSmpyTqYjf" },
-      { "label": "🛒 Boutique", "url": "https://recraft.fr/shop" }
+      { "label": "Site web", "icon": "web", "url": "https://recraft.fr" },
+      { "label": "Discord", "icon": "chat", "url": "https://discord.gg/gSmpyTqYjf" },
+      { "label": "Boutique", "icon": "cart", "url": "https://recraft.fr/shop" }
     ]
   },
 

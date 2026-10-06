@@ -83,6 +83,10 @@ function applyTheme(themeCss) {
   if (t.background) root.style.setProperty("--bg-image", `url("${fileUrl(t.background)}")`);
   if (t.backgroundSize) root.style.setProperty("--bg-size", t.backgroundSize);
   if (t.logo) { $("#logo").src = fileUrl(t.logo); $("#splash-logo").src = fileUrl(t.logo); }
+  const wordmark = fileUrl(t.logoFull || "assets/logo-full.png");
+  $("#brand-logo").src = wordmark;
+  const splashWord = $("#splash-word");
+  if (splashWord) splashWord.src = wordmark;
   $("#theme-style").textContent = themeCss || "";
 }
 
@@ -110,12 +114,20 @@ function applyContent() {
   commImg.onload = () => comm.classList.remove("hidden");
   commImg.src = fileUrl(commSrc);
 
-  // Liens
+  // Season kicker above the slogan.
+  const s = CONFIG.seasons || {};
+  const cur = (s.list || []).find((x) => x.n === s.current);
+  $("#hero-kicker").textContent = s.current ? `Saison ${s.current}` + (cur && cur.name ? ` : ${cur.name}` : "") : "";
+
+  // Links: compact icon buttons, label shown as tooltip.
   const links = $("#links");
   links.innerHTML = "";
   for (const l of c.links || []) {
     const a = document.createElement("a");
-    a.textContent = l.label || l.url;
+    const label = String(l.label || l.url).replace(/[^\p{L}\p{N}\s'.:-]/gu, "").trim();
+    a.title = label;
+    a.setAttribute("aria-label", label);
+    a.innerHTML = px(linkIcon(l));
     a.href = "#";
     a.onclick = (e) => { e.preventDefault(); window.api.openExternal(l.url); };
     links.appendChild(a);
@@ -123,6 +135,15 @@ function applyContent() {
 
   renderCountdown();
   renderSeasons();
+}
+
+function linkIcon(l) {
+  if (l.icon && PIXEL_ICONS[l.icon]) return l.icon;
+  const u = String(l.url || "").toLowerCase();
+  if (u.includes("discord")) return "chat";
+  if (u.includes("shop") || u.includes("boutique")) return "cart";
+  if (/^https?:\/\/[^/]+\/?$/.test(u)) return "web";
+  return "link";
 }
 
 /* --------------------------- Actualités ---------------------------- */
@@ -134,7 +155,7 @@ async function renderNews() {
   if (!list || !list.length) { news.innerHTML = `<p class="empty">Aucune actualité pour le moment.</p>`; return; }
   for (const n of list) {
     const card = document.createElement("div");
-    card.className = "news-card";
+    card.className = "news-card panel";
     if (n.image) {
       const img = document.createElement("img");
       img.className = "news-img";
@@ -164,7 +185,7 @@ function renderCountdown() {
   box.innerHTML = "";
   const title = document.createElement("div");
   title.className = "countdown-title";
-  title.innerHTML = `⏳ <b>Saison ${s.current || ""}</b> · échéances à venir`;
+  title.innerHTML = `${px("calendar")} <b>Saison ${s.current || ""}</b> échéances à venir`;
   box.appendChild(title);
 
   const row = document.createElement("div");
@@ -205,7 +226,7 @@ function renderCountdown() {
     txt.className = "propose-text";
     txt.textContent = s.proposal.text || "";
     const btn = document.createElement("button");
-    btn.className = "propose-btn";
+    btn.className = "mbtn sm c-orange propose-btn";
     btn.textContent = s.proposal.label || "Proposer un modpack";
     btn.onclick = () => window.api.openExternal(s.proposal.url);
     wrap.append(txt, btn);
@@ -238,10 +259,10 @@ async function renderSeasons() {
     const isCurrent = season.n === s.current;
     const ms = bySeason[String(season.n)] || 0;
     const timeHtml = ms > 0
-      ? `<div class="season-playtime">⏱ ${formatPlaytime(ms)} de jeu</div>`
+      ? `<div class="season-playtime">${px("clock")} ${formatPlaytime(ms)} de jeu</div>`
       : "";
     const card = document.createElement("div");
-    card.className = "season-card" + (isCurrent ? " current" : "");
+    card.className = "season-card panel" + (isCurrent ? " current" : "");
     card.innerHTML =
       `<div class="season-badge">S${season.n}</div>` +
       `<div class="season-info">` +
@@ -265,7 +286,7 @@ function renderPatchNotes() {
   }
   for (const n of notes) {
     const card = document.createElement("div");
-    card.className = "patchnote-card";
+    card.className = "patchnote-card panel";
     const changes = (n.changes || []).map((c) => `<li></li>`).join("");
     card.innerHTML =
       `<div class="pn-head"><span class="pn-version">v${n.version || ""}</span>` +
@@ -308,13 +329,14 @@ async function renderUserMods() {
   for (const m of mods) {
     const kb = Math.round((m.size || 0) / 1024);
     const row = document.createElement("div");
-    row.className = "usermod-row" + (m.enabled ? "" : " off");
+    row.className = "usermod-row panel" + (m.enabled ? "" : " off");
     row.innerHTML =
-      `<div class="um-info"><div class="um-name">${m.name}</div>` +
-      `<div class="um-meta">${kb} Ko · ${m.enabled ? "activé" : "désactivé"}</div></div>` +
+      `<div class="um-info">${px("cube")}<div><div class="um-name"></div>` +
+      `<div class="um-meta">${kb} Ko · ${m.enabled ? "activé" : "désactivé"}</div></div></div>` +
       `<div class="um-actions">` +
-      `<button class="btn-sm um-toggle">${m.enabled ? "Désactiver" : "Activer"}</button>` +
-      `<button class="btn-sm um-remove">Supprimer</button></div>`;
+      `<button class="mbtn sm ${m.enabled ? "c-dark" : "c-green"} um-toggle">${m.enabled ? "Désactiver" : "Activer"}</button>` +
+      `<button class="mbtn sm c-red um-remove">Supprimer</button></div>`;
+    row.querySelector(".um-name").textContent = m.name;
     row.querySelector(".um-toggle").onclick = async () => { await window.api.toggleUserMod(m.name, !m.enabled); renderUserMods(); };
     row.querySelector(".um-remove").onclick = async () => { await window.api.removeUserMod(m.name); renderUserMods(); };
     box.appendChild(row);
@@ -378,7 +400,7 @@ function autoSave() {
     saveTimer = null;
     await window.api.saveSettings(collectSettings());
     const hint = $("#saved-hint");
-    hint.textContent = "✓ Enregistré";
+    hint.innerHTML = `${px("check")} Enregistré`;
     hint.classList.add("show");
     setTimeout(() => hint.classList.remove("show"), 1400);
   }, 350);
@@ -456,15 +478,18 @@ function renderAccount(profile) {
     connected = true;
     el.classList.add("connected");
     el.innerHTML = `
-      <img class="skin" id="skin-img" alt="skin"/>
-      <div class="acc-info">
-        <div class="acc-label">Connecté</div>
-        <div class="pseudo">${profile.name}</div>
-        <div class="acc-actions">
-          <button class="acc-btn" id="btn-profile">Profil</button>
-          <button class="logout" id="btn-logout">Déconnexion</button>
+      <div class="account-row">
+        <div class="head"><img class="skin" id="skin-img" alt="skin"/></div>
+        <div class="acc-info">
+          <div class="acc-label">Connecté</div>
+          <div class="pseudo" id="acc-pseudo"></div>
         </div>
+      </div>
+      <div class="acc-actions">
+        <button class="mbtn sm c-red" id="btn-profile">Profil</button>
+        <button class="mbtn sm c-dark" id="btn-logout" title="Déconnexion">${px("logout")}</button>
       </div>`;
+    $("#acc-pseudo").textContent = profile.name;
     setupSkin($("#skin-img"), profile.uuid);
     $("#btn-profile").onclick = openProfile;
     $("#btn-logout").onclick = async () => {
@@ -475,7 +500,8 @@ function renderAccount(profile) {
   } else {
     connected = false;
     el.classList.remove("connected");
-    el.innerHTML = `<button class="btn" id="btn-login">Se connecter avec Microsoft</button>`;
+    el.innerHTML = `<div class="acc-label">Non connecté</div>` +
+      `<button class="mbtn c-green" id="btn-login">${px("user")}<span>Connexion</span></button>`;
     $("#btn-login").onclick = doLogin;
   }
   updatePlayButton();
@@ -506,15 +532,15 @@ function computeBadges(stats) {
   const s8 = bySeason["8"] || 0;
   const s9 = bySeason["9"] || 0;
   return [
-    { icon: "👋", name: "Bienvenue", desc: "Lancer le jeu une fois", earned: launches >= 1 },
-    { icon: "🌱", name: "Explorateur", desc: "1 h de jeu", earned: hours >= 1 },
-    { icon: "⛏️", name: "Habitué", desc: "10 h de jeu", earned: hours >= 10 },
-    { icon: "🔥", name: "Vétéran", desc: "50 h de jeu", earned: hours >= 50 },
-    { icon: "👑", name: "Légende", desc: "100 h de jeu", earned: hours >= 100 },
-    { icon: "🗓️", name: "Fidèle", desc: "Jouer sur 2 saisons", earned: seasonsPlayed >= 2 },
-    { icon: "🏭", name: "Bâtisseur S9", desc: "Jouer à SkyFactory 5", earned: s9 > 0 },
-    { icon: "♾️", name: "Ancien S8", desc: "Avoir joué à Project Infinity", earned: s8 > 0 },
-    { icon: "🎯", name: "Assidu", desc: "25 sessions lancées", earned: launches >= 25 },
+    { icon: "hand", name: "Bienvenue", desc: "Lancer le jeu une fois", earned: launches >= 1 },
+    { icon: "sprout", name: "Explorateur", desc: "1 h de jeu", earned: hours >= 1 },
+    { icon: "pickaxe", name: "Habitué", desc: "10 h de jeu", earned: hours >= 10 },
+    { icon: "flame", name: "Vétéran", desc: "50 h de jeu", earned: hours >= 50 },
+    { icon: "crown", name: "Légende", desc: "100 h de jeu", earned: hours >= 100 },
+    { icon: "calendar", name: "Fidèle", desc: "Jouer sur 2 saisons", earned: seasonsPlayed >= 2 },
+    { icon: "factory", name: "Bâtisseur S9", desc: "Jouer à SkyFactory 5", earned: s9 > 0 },
+    { icon: "infinity", name: "Ancien S8", desc: "Avoir joué à Project Infinity", earned: s8 > 0 },
+    { icon: "target", name: "Assidu", desc: "25 sessions lancées", earned: launches >= 25 },
   ];
 }
 
@@ -527,7 +553,7 @@ function renderBadges(stats) {
     const el = document.createElement("div");
     el.className = "badge " + (b.earned ? "earned" : "locked");
     el.title = b.desc;
-    el.innerHTML = `<span class="badge-icon">${b.icon}</span><span class="badge-name"></span>`;
+    el.innerHTML = `${px(b.icon)}<span class="badge-name"></span>`;
     el.querySelector(".badge-name").textContent = b.name;
     box.appendChild(el);
   }
@@ -729,7 +755,7 @@ function setupLaunch() {
         const copy = $("#device-copy");
         if (copy) copy.onclick = () => {
           if (navigator.clipboard && info.userCode) navigator.clipboard.writeText(info.userCode);
-          copy.textContent = "Copié ✓";
+          copy.textContent = "Copié";
           setTimeout(() => (copy.textContent = "Copier le code"), 1500);
         };
         const cancel = $("#device-cancel");
@@ -750,7 +776,7 @@ function setupLaunch() {
         break;
       }
       case "launched":
-        setStatus("Jeu lancé ✓");
+        setStatus("Jeu lancé, bon jeu !");
         $("#progress-bar").style.width = "100%";
         launching = false;
         updatePlayButton();
@@ -788,6 +814,7 @@ function hideSplash(startedAt) {
 /* ----------------------------- Bootstrap --------------------------- */
 async function init() {
   const startedAt = Date.now();
+  hydrateIcons();
 
   $("#btn-min").onclick = () => window.api.minimize();
   $("#btn-close").onclick = () => window.api.close();

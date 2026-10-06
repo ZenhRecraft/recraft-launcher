@@ -6,59 +6,62 @@
       content="default-src 'self'; img-src 'self' file: data: https://mc-heads.net https://api.mineatar.io; style-src 'self' 'unsafe-inline'; font-src 'self' file:; script-src 'self';" />
     <title>Recraft Launcher</title>
     <link rel="stylesheet" href="css/base.css" />
-    <!-- Thème éditable injecté à chaud dans #theme-style par app.js -->
+    <!-- Editable theme, injected at runtime into #theme-style by app.js -->
     <style id="theme-style"></style>
   </head>
   <body>
-    <!-- Écran de démarrage : logo qui apparaît puis s'efface -->
+    <!-- Splash screen -->
     <div class="splash" id="splash">
+      <div class="splash-glow"></div>
       <img class="splash-logo" id="splash-logo" alt="" />
-      <div class="splash-name">RE:CRAFT</div>
+      <img class="splash-word" id="splash-word" alt="RE:CRAFT" />
       <div class="splash-loader"><span></span></div>
     </div>
 
-    <!-- Barre de titre custom (fenêtre sans cadre) -->
+    <!-- Custom title bar (frameless window) -->
     <header class="titlebar">
+      <img class="titlebar-logo" id="logo" alt="" />
       <div class="titlebar-title" id="titlebar-title">Recraft Launcher</div>
       <div class="titlebar-buttons">
-        <button id="btn-min" class="win-btn" title="Réduire"><span class="ico-min"></span></button>
-        <button id="btn-close" class="win-btn win-btn-close" title="Fermer">✕</button>
+        <button id="btn-min" class="win-btn" title="Réduire"><i class="px" data-icon="min"></i></button>
+        <button id="btn-close" class="win-btn win-btn-close" title="Fermer"><i class="px" data-icon="close"></i></button>
       </div>
     </header>
 
-    <!-- Fond personnalisable -->
     <div class="bg" id="bg"></div>
     <div class="bg-overlay"></div>
 
-    <!-- Bandeau de mise à jour -->
+    <!-- Update banner -->
     <div class="update-banner hidden" id="update-banner">
+      <i class="px" data-icon="download"></i>
       <span id="update-text"></span>
       <button class="update-link" id="update-action"></button>
     </div>
 
-    <!-- Overlay de connexion Microsoft (device code) -->
+    <!-- Microsoft sign-in (device code) -->
     <div class="device-box hidden" id="device-box">
-      <div class="device-card">
+      <div class="device-card panel framed">
         <h2>Connexion Microsoft</h2>
         <p>Une page s'est ouverte dans ton navigateur. Saisis-y ce code :</p>
         <div class="device-code" id="device-code">--------</div>
-        <button class="btn" id="device-copy">Copier le code</button>
+        <button class="mbtn c-blue" id="device-copy">Copier le code</button>
         <p class="device-hint">
           Page : <a href="#" id="device-link">microsoft.com/link</a><br />
           Connecte-toi avec le compte qui possède Minecraft Java, puis reviens ici.
         </p>
-        <p class="device-wait" id="device-wait">⏳ En attente de la connexion…</p>
-        <button class="btn ghost" id="device-cancel">Annuler</button>
+        <p class="device-wait" id="device-wait"><span class="dots"></span> En attente de la connexion</p>
+        <button class="mbtn c-dark" id="device-cancel">Annuler</button>
       </div>
     </div>
 
-    <!-- Overlay profil joueur -->
+    <!-- Player profile -->
     <div class="modal-box hidden" id="profile-box">
-      <div class="modal-card profile-card">
-        <button class="modal-close" id="profile-close" title="Fermer">✕</button>
+      <div class="modal-card panel framed profile-card">
+        <button class="modal-close" id="profile-close" title="Fermer"><i class="px" data-icon="close"></i></button>
         <div class="profile-head">
-          <img class="profile-skin" id="profile-skin" alt="skin" />
+          <div class="profile-skin-wrap"><img class="profile-skin" id="profile-skin" alt="skin" /></div>
           <div>
+            <div class="profile-kicker">Profil joueur</div>
             <div class="profile-name" id="profile-name"></div>
             <div class="profile-uuid" id="profile-uuid"></div>
           </div>
@@ -69,50 +72,55 @@
       </div>
     </div>
 
-    <!-- Compte (haut droite) -->
-    <div class="topright">
-      <div class="account" id="account">
-        <button class="btn" id="btn-login">Se connecter avec Microsoft</button>
-      </div>
-      <button class="vote-btn hidden" id="btn-vote" title="Voter pour le prochain modpack">
-        <span class="vote-icon">🗳️</span> Vote de saison
-      </button>
-      <button class="reward-btn hidden" id="btn-vote-reward" title="Voter pour le serveur et gagner des récompenses en jeu">
-        <span class="vote-icon">🎁</span> Voter (récompense)
-      </button>
-    </div>
-
     <main class="layout">
-      <!-- Navigation latérale -->
+      <!-- Sidebar -->
       <nav class="sidebar">
         <div class="brand">
-          <img id="logo" class="brand-logo" alt="logo" width="46" height="46" />
-          <div class="brand-name" id="brand-name">Recraft</div>
+          <img id="brand-logo" class="brand-logo" alt="RE:CRAFT" />
+          <div class="brand-name sr-only" id="brand-name">Recraft</div>
         </div>
-        <button class="nav-item active" data-view="home">Accueil</button>
-        <button class="nav-item" data-view="seasons">Saisons</button>
-        <button class="nav-item" data-view="patchnotes">Nouveautés</button>
-        <button class="nav-item" data-view="mods">Mods</button>
-        <button class="nav-item" data-view="settings">Paramètres</button>
+
+        <div class="menu panel">
+          <button class="nav-item mbtn c-magenta active" data-view="home"><span>Accueil</span><i class="px" data-icon="home"></i></button>
+          <button class="nav-item mbtn c-blue" data-view="seasons"><span>Saisons</span><i class="px" data-icon="globe"></i></button>
+          <button class="nav-item mbtn c-orange" data-view="patchnotes"><span>Nouveautés</span><i class="px" data-icon="scroll"></i></button>
+          <button class="nav-item mbtn c-teal" data-view="mods"><span>Mods</span><i class="px" data-icon="cube"></i></button>
+          <button class="nav-item mbtn c-dark" data-view="settings"><span>Paramètres</span><i class="px" data-icon="gear"></i></button>
+        </div>
+
         <div class="sidebar-spacer"></div>
-        <div class="pack-info" id="pack-info"></div>
+
+        <div class="account panel" id="account">
+          <button class="mbtn c-green" id="btn-login">Connexion</button>
+        </div>
+
         <div class="links" id="links"></div>
+        <div class="pack-info" id="pack-info"></div>
       </nav>
 
-      <!-- Contenu -->
+      <!-- Content -->
       <section class="content">
-        <!-- Vue Accueil -->
+        <!-- Home -->
         <div class="view" id="view-home">
-          <div class="hero">
+          <div class="hero panel framed">
+            <span class="swirl swirl-tl"></span><span class="swirl swirl-tr"></span>
+            <span class="swirl swirl-bl"></span><span class="swirl swirl-br"></span>
+            <div class="hero-kicker" id="hero-kicker"></div>
             <h1 id="slogan" class="slogan"></h1>
             <div id="slogan-sub" class="slogan-sub hidden"></div>
+            <div class="hero-actions">
+              <button class="mbtn c-purple hidden" id="btn-vote" title="Voter pour le prochain modpack">
+                <i class="px" data-icon="ballot"></i><span>Vote de saison</span>
+              </button>
+              <button class="mbtn c-green hidden" id="btn-vote-reward" title="Voter pour le serveur et gagner des récompenses en jeu">
+                <i class="px" data-icon="gift"></i><span>Voter (récompense)</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Compte à rebours des saisons -->
-          <div class="countdown hidden" id="countdown"></div>
+          <div class="countdown panel hidden" id="countdown"></div>
 
-          <!-- Bannière communauté -->
-          <figure class="community hidden" id="community">
+          <figure class="community panel hidden" id="community">
             <img id="community-img" alt="La communauté RE:CRAFT" />
             <figcaption>La communauté RE:CRAFT</figcaption>
           </figure>
@@ -121,47 +129,47 @@
           <div class="news" id="news"></div>
         </div>
 
-        <!-- Vue Saisons -->
+        <!-- Seasons -->
         <div class="view hidden" id="view-seasons">
-          <h2>Saisons de RE:CRAFT</h2>
+          <h2>Saisons</h2>
           <p class="view-sub">L'historique des modpacks : un nouveau style de jeu à chaque saison.</p>
           <div class="seasons-grid" id="seasons-grid"></div>
         </div>
 
-        <!-- Vue Nouveautés (patch notes) -->
+        <!-- Patch notes -->
         <div class="view hidden" id="view-patchnotes">
           <h2>Nouveautés</h2>
           <p class="view-sub">L'historique des mises à jour du launcher.</p>
           <div class="patchnotes-list" id="patchnotes-list"></div>
         </div>
 
-        <!-- Vue Mods -->
+        <!-- User mods -->
         <div class="view hidden" id="view-mods">
           <h2>Mes mods</h2>
           <p class="view-sub">Ajoute tes propres mods client (confort). Ils sont <b>conservés à chaque lancement</b> et ne sont jamais supprimés par les mises à jour du modpack.</p>
           <div class="mods-actions">
-            <button class="btn" id="usermods-add">+ Ajouter des mods (.jar)</button>
-            <button class="btn ghost" id="usermods-folder">Ouvrir le dossier</button>
+            <button class="mbtn c-teal" id="usermods-add"><i class="px" data-icon="plus"></i><span>Ajouter des mods (.jar)</span></button>
+            <button class="mbtn c-dark" id="usermods-folder"><i class="px" data-icon="folder"></i><span>Ouvrir le dossier</span></button>
           </div>
           <div class="usermods-list" id="usermods-list"></div>
         </div>
 
-        <!-- Vue Paramètres -->
+        <!-- Settings -->
         <div class="view hidden" id="view-settings">
           <h2>Paramètres</h2>
           <p class="view-sub">Les modifications sont enregistrées automatiquement. <span class="saved-hint" id="saved-hint"></span></p>
 
-          <fieldset>
+          <fieldset class="panel">
             <legend>Mémoire (RAM)</legend>
-            <label>RAM max : <output id="ramMaxOut"></output> Mo
+            <label><span class="lbl">RAM max</span> <output id="ramMaxOut"></output> Mo
               <input type="range" id="ramMaxMb" min="1024" max="32768" step="512" />
             </label>
-            <label>RAM min : <output id="ramMinOut"></output> Mo
+            <label><span class="lbl">RAM min</span> <output id="ramMinOut"></output> Mo
               <input type="range" id="ramMinMb" min="512" max="16384" step="512" />
             </label>
           </fieldset>
 
-          <fieldset>
+          <fieldset class="panel">
             <legend>Fenêtre de jeu</legend>
             <div class="row">
               <label>Largeur <input type="number" id="width" min="640" /></label>
@@ -170,71 +178,74 @@
             <label class="checkbox"><input type="checkbox" id="fullscreen" /> Plein écran</label>
           </fieldset>
 
-          <fieldset>
+          <fieldset class="panel">
             <legend>Avancé</legend>
             <label>Arguments JVM
               <div class="row">
                 <input type="text" id="jvmArgs" spellcheck="false" />
-                <button class="btn-sm" id="jvm-optimize" title="Restaurer les arguments JVM optimisés">Optimisés</button>
+                <button class="mbtn sm c-orange" id="jvm-optimize" title="Restaurer les arguments JVM optimisés">Optimisés</button>
               </div>
             </label>
             <label>Chemin Java (laisser vide = géré automatiquement ; la saison actuelle requiert Java 21)
               <div class="row">
                 <input type="text" id="javaPath" spellcheck="false" />
-                <button class="btn-sm" id="pick-java">Parcourir…</button>
+                <button class="mbtn sm c-dark" id="pick-java">Parcourir</button>
               </div>
             </label>
             <label>Dossier du jeu (vide = par défaut)
               <div class="row">
                 <input type="text" id="gameDir" spellcheck="false" />
-                <button class="btn-sm" id="pick-gamedir">Parcourir…</button>
+                <button class="mbtn sm c-dark" id="pick-gamedir">Parcourir</button>
               </div>
             </label>
             <label class="checkbox"><input type="checkbox" id="keepLauncherOpen" /> Garder le launcher ouvert après lancement</label>
           </fieldset>
 
           <div class="settings-actions">
-            <button class="btn ghost" id="open-instancedir">Ouvrir le dossier de l'instance</button>
-            <button class="btn ghost" id="open-launcherdir">Ouvrir le dossier du launcher</button>
-            <button class="btn ghost" id="reload-theme">Recharger le thème</button>
-            <button class="btn ghost" id="reset-settings">Réinitialiser</button>
+            <button class="mbtn sm c-dark" id="open-instancedir">Dossier de l'instance</button>
+            <button class="mbtn sm c-dark" id="open-launcherdir">Dossier du launcher</button>
+            <button class="mbtn sm c-dark" id="reload-theme">Recharger le thème</button>
+            <button class="mbtn sm c-red" id="reset-settings">Réinitialiser</button>
           </div>
           <div class="app-version" id="app-version"></div>
         </div>
       </section>
     </main>
 
-    <!-- Barre de lancement -->
+    <!-- Launch bar -->
     <footer class="launchbar">
+      <div class="server-box panel hidden" id="server-box">
+        <span class="live-dot"></span>
+        <div>
+          <div class="server-players" id="server-players"></div>
+          <div class="server-label">joueurs en ligne</div>
+        </div>
+        <div class="server-tooltip panel" id="server-tooltip"></div>
+      </div>
+
       <div class="launch-status" id="launch-status">
+        <div class="status-text" id="status-text"></div>
         <div class="progress hidden" id="progress">
           <div class="progress-bar" id="progress-bar"></div>
         </div>
-        <div class="status-text" id="status-text"></div>
-      </div>
-
-      <!-- Compteur joueurs en ligne : somme serveur 1 + serveur 2 (survol = détail). -->
-      <div class="server-box hidden" id="server-box">
-        <div class="server-players" id="server-players"></div>
-        <div class="server-label">joueurs en ligne</div>
-        <div class="server-tooltip" id="server-tooltip"></div>
       </div>
 
       <div class="play-group">
-        <div class="server-menu hidden" id="server-menu"></div>
-        <button class="btn btn-play" id="btn-play" disabled>JOUER</button>
-        <button class="btn btn-join" id="btn-join" disabled title="Rejoindre le serveur RE:CRAFT">
-          ⚡ Rejoindre le serveur
+        <div class="server-menu panel hidden" id="server-menu"></div>
+        <button class="mbtn c-blue btn-join" id="btn-join" disabled title="Rejoindre le serveur RE:CRAFT">
+          <i class="px" data-icon="bolt"></i><span>Rejoindre</span>
         </button>
+        <button class="btn-play" id="btn-play" disabled><span>JOUER</span></button>
       </div>
     </footer>
 
-    <!-- Console de logs (repliable) -->
+    <!-- Collapsible log console -->
     <div class="logwrap">
-      <button id="toggle-log" class="toggle-log">Logs ▾</button>
+      <button id="toggle-log" class="toggle-log"><i class="px" data-icon="terminal"></i> Logs</button>
       <pre id="log" class="log hidden"></pre>
     </div>
 
+    <script src="js/icons.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
