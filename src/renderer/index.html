@@ -90,8 +90,11 @@
 
         <div class="sidebar-spacer"></div>
 
-        <div class="account panel" id="account">
-          <button class="mbtn c-green" id="btn-login">Connexion</button>
+        <div class="server-box panel hidden" id="server-box">
+          <span class="live-dot"></span>
+          <span class="server-players" id="server-players"></span>
+          <span class="server-label">en ligne</span>
+          <div class="server-tooltip panel" id="server-tooltip"></div>
         </div>
 
         <div class="links" id="links"></div>
@@ -109,9 +112,6 @@
             <h1 id="slogan" class="slogan"></h1>
             <div id="slogan-sub" class="slogan-sub hidden"></div>
             <div class="hero-actions">
-              <button class="mbtn c-purple hidden" id="btn-vote" title="Voter pour le prochain modpack">
-                <i class="px" data-icon="ballot"></i><span>Vote de saison</span>
-              </button>
               <button class="mbtn c-green hidden" id="btn-vote-reward" title="Voter pour le serveur et gagner des récompenses en jeu">
                 <i class="px" data-icon="gift"></i><span>Voter (récompense)</span>
               </button>
@@ -214,13 +214,8 @@
 
     <!-- Launch bar -->
     <footer class="launchbar">
-      <div class="server-box panel hidden" id="server-box">
-        <span class="live-dot"></span>
-        <div>
-          <div class="server-players" id="server-players"></div>
-          <div class="server-label">joueurs en ligne</div>
-        </div>
-        <div class="server-tooltip panel" id="server-tooltip"></div>
+      <div class="account" id="account">
+        <button class="mbtn c-green" id="btn-login">Connexion</button>
       </div>
 
       <div class="launch-status" id="launch-status">

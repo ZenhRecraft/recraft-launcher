@@ -22,7 +22,6 @@
 
   "content": {
     "slogan": "Bienvenue sur RE:CRAFT\nSaison 10 sur All the Mons",
-    "voteUrl": "https://recraft.fr/polls",
     "voteRewardUrl": "https://recraft.fr/vote",
     "news": [
       {
@@ -220,12 +219,6 @@
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
     "current": 10,
-    "proposal": {
-      "_comment": "Bloc affiché sous le compte à rebours : texte + bouton vers la page de proposition de modpacks.",
-      "text": "Une idée de modpack pour la prochaine saison ?",
-      "label": "Proposer un modpack",
-      "url": "https://recraft.fr/polls/proposer-modpack"
-    },
     "schedule": [
       { "label": "Pré-ouverture · grade MVP (15h)", "date": "2026-09-02" },
       { "label": "Ouverture officielle · tous (15h)", "date": "2026-09-05" }

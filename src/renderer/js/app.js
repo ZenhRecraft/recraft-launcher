@@ -478,17 +478,14 @@ function renderAccount(profile) {
     connected = true;
     el.classList.add("connected");
     el.innerHTML = `
-      <div class="account-row">
+      <button class="account-row" id="btn-profile" title="Voir mon profil">
         <div class="head"><img class="skin" id="skin-img" alt="skin"/></div>
         <div class="acc-info">
-          <div class="acc-label">Connecté</div>
+          <div class="acc-label">Mon profil</div>
           <div class="pseudo" id="acc-pseudo"></div>
         </div>
-      </div>
-      <div class="acc-actions">
-        <button class="mbtn sm c-red" id="btn-profile">Profil</button>
-        <button class="mbtn sm c-dark" id="btn-logout" title="Déconnexion">${px("logout")}</button>
-      </div>`;
+      </button>
+      <button class="acc-logout" id="btn-logout" title="Déconnexion">${px("logout")}</button>`;
     $("#acc-pseudo").textContent = profile.name;
     setupSkin($("#skin-img"), profile.uuid);
     $("#btn-profile").onclick = openProfile;
@@ -500,8 +497,7 @@ function renderAccount(profile) {
   } else {
     connected = false;
     el.classList.remove("connected");
-    el.innerHTML = `<div class="acc-label">Non connecté</div>` +
-      `<button class="mbtn c-green" id="btn-login">${px("user")}<span>Connexion</span></button>`;
+    el.innerHTML = `<button class="mbtn c-green" id="btn-login">${px("user")}<span>Connexion</span></button>`;
     $("#btn-login").onclick = doLogin;
   }
   updatePlayButton();
