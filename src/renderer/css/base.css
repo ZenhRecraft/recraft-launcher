@@ -669,3 +669,44 @@ input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 6px; ba
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------ Calm layout ------------------------------
+   Visual hierarchy: one colored element at a time, PLAY is the focal point. */
+
+/* Navigation: neutral buttons, only the active view keeps its color */
+.nav-item:not(.active) { --t: #604875; --f: #382b46; --b: #4a3a5c; --s: #201b26; color: var(--text-dim); }
+.nav-item:not(.active) i.px { opacity: .7; }
+.nav-item:not(.active):hover { color: #fff; }
+
+/* Sidebar: drop the technical details, keep it light */
+.pack-info { display: none; }
+
+/* Hero: one title, one short line, discreet actions */
+.hero-kicker { display: none; }
+.hero { padding: 22px 26px; }
+.hero-actions .mbtn { min-height: 32px; padding: 0 12px; font-size: 8px; }
+.hero-actions #btn-vote { --t: #604875; --f: #382b46; --b: #4a3a5c; --s: #201b26; }
+
+/* Countdown: only upcoming dates; nothing left = only the proposal line */
+.cd-pill.past { display: none; }
+.countdown:not(:has(.cd-pill:not(.past))) .countdown-title,
+.countdown:not(:has(.cd-pill:not(.past))) .countdown-row { display: none; }
+.countdown:not(:has(.cd-pill:not(.past))) { padding: 0; background: none; border: 0; box-shadow: none; }
+.countdown:not(:has(.cd-pill:not(.past))) .countdown-note { margin-top: 0; }
+.countdown-note.propose .mbtn { --t: #604875; --f: #382b46; --b: #4a3a5c; --s: #201b26; }
+
+/* Launch bar: PLAY big and centered on attention, the rest secondary */
+.launchbar { padding: 14px 22px; gap: 20px; }
+.server-box { background: none; border: 0; box-shadow: none; padding: 0; }
+.btn-join { --t: #604875; --f: #382b46; --b: #4a3a5c; --s: #201b26; min-height: 0; align-self: center; height: 44px; font-size: 9px; }
+.btn-play {
+  min-width: 320px; height: 78px; padding: 0 40px;
+  font-size: 34px; letter-spacing: .1em;
+  box-shadow: 0 5px 0 var(--ink), 0 0 0 3px var(--gold), 0 0 28px rgba(255, 201, 97, .45);
+}
+.btn-play:not(:disabled) { animation: playPulse 2.4s ease-in-out infinite; }
+@keyframes playPulse {
+  0%, 100% { box-shadow: 0 5px 0 var(--ink), 0 0 0 3px var(--gold), 0 0 18px rgba(255, 201, 97, .30); }
+  50%      { box-shadow: 0 5px 0 var(--ink), 0 0 0 3px var(--gold), 0 0 34px rgba(255, 201, 97, .65); }
+}
+@media (prefers-reduced-motion: reduce) { .btn-play:not(:disabled) { animation: none; } }
