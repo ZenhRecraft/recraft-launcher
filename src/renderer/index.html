@@ -13,7 +13,6 @@
     <!-- Splash screen -->
     <div class="splash" id="splash">
       <div class="splash-glow"></div>
-      <img class="splash-logo" id="splash-logo" alt="" />
       <img class="splash-word" id="splash-word" alt="RE:CRAFT" />
       <div class="splash-loader"><span></span></div>
     </div>
@@ -90,12 +89,6 @@
 
         <div class="sidebar-spacer"></div>
 
-        <div class="server-box panel hidden" id="server-box">
-          <span class="live-dot"></span>
-          <span class="server-players" id="server-players"></span>
-          <span class="server-label">en ligne</span>
-          <div class="server-tooltip panel" id="server-tooltip"></div>
-        </div>
 
         <div class="links" id="links"></div>
         <div class="pack-info" id="pack-info"></div>
@@ -227,9 +220,17 @@
 
       <div class="play-group">
         <div class="server-menu panel hidden" id="server-menu"></div>
-        <button class="mbtn c-blue btn-join" id="btn-join" disabled title="Rejoindre le serveur RE:CRAFT">
-          <i class="px" data-icon="bolt"></i><span>Rejoindre</span>
-        </button>
+        <div class="join-col">
+          <button class="mbtn c-blue btn-join" id="btn-join" disabled title="Rejoindre le serveur RE:CRAFT">
+            <i class="px" data-icon="bolt"></i><span>Rejoindre</span>
+          </button>
+          <div class="server-box hidden" id="server-box">
+            <span class="live-dot"></span>
+            <span class="server-players" id="server-players"></span>
+            <span class="server-label">en ligne</span>
+            <div class="server-tooltip panel" id="server-tooltip"></div>
+          </div>
+        </div>
         <button class="btn-play" id="btn-play" disabled><span>JOUER</span></button>
       </div>
     </footer>

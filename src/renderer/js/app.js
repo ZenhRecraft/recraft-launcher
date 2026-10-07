@@ -82,7 +82,7 @@ function applyTheme(themeCss) {
   for (const [k, v] of Object.entries(t.colors || {})) root.style.setProperty(k, v);
   if (t.background) root.style.setProperty("--bg-image", `url("${fileUrl(t.background)}")`);
   if (t.backgroundSize) root.style.setProperty("--bg-size", t.backgroundSize);
-  if (t.logo) { $("#logo").src = fileUrl(t.logo); $("#splash-logo").src = fileUrl(t.logo); }
+  if (t.logo) $("#logo").src = fileUrl(t.logo);
   const wordmark = fileUrl(t.logoFull || "assets/logo-full.png");
   $("#brand-logo").src = wordmark;
   const splashWord = $("#splash-word");
@@ -140,7 +140,7 @@ function applyContent() {
 function linkIcon(l) {
   if (l.icon && PIXEL_ICONS[l.icon]) return l.icon;
   const u = String(l.url || "").toLowerCase();
-  if (u.includes("discord")) return "chat";
+  if (u.includes("discord")) return "discord";
   if (u.includes("shop") || u.includes("boutique")) return "cart";
   if (/^https?:\/\/[^/]+\/?$/.test(u)) return "web";
   return "link";
@@ -795,6 +795,32 @@ function setupLaunch() {
   });
 }
 
+/* --------------------------- Brand easter egg --------------------------- */
+// Clicking the sidebar logo makes it hop and releases a burst of pixel sparks.
+function setupBrand() {
+  const logo = $("#brand-logo");
+  if (!logo) return;
+  logo.title = "RE:CRAFT";
+  logo.addEventListener("click", () => {
+    logo.classList.remove("brand-pop");
+    void logo.offsetWidth; // restart the animation
+    logo.classList.add("brand-pop");
+    const box = logo.parentElement;
+    const colors = ["#fff269", "#ffc961", "#a71cb1", "#f669ff", "#d2c8f0"];
+    for (let i = 0; i < 14; i++) {
+      const spark = document.createElement("span");
+      spark.className = "brand-spark";
+      const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+      const dist = 50 + Math.random() * 40;
+      spark.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+      spark.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+      spark.style.background = colors[i % colors.length];
+      box.appendChild(spark);
+      setTimeout(() => spark.remove(), 800);
+    }
+  });
+}
+
 /* ----------------------------- Splash ------------------------------ */
 function hideSplash(startedAt) {
   const splash = $("#splash");
@@ -810,6 +836,7 @@ function hideSplash(startedAt) {
 /* ----------------------------- Bootstrap --------------------------- */
 async function init() {
   const startedAt = Date.now();
+  setupBrand();
   hydrateIcons();
 
   $("#btn-min").onclick = () => window.api.minimize();

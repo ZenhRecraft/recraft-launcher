@@ -741,3 +741,71 @@ input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 6px; ba
 .sidebar .server-players { font-size: 11px; line-height: 1; }
 .sidebar .server-label { margin: 0; font-size: 12px; line-height: 1; }
 .sidebar .server-tooltip { left: 0; right: 0; min-width: 0; }
+
+/* Splash: single wordmark and an endless pixel loader */
+.splash-word { width: 300px; animation: rise .5s steps(5) both .1s, flutterSoft 2.4s ease-in-out infinite .6s; }
+@keyframes flutterSoft { 50% { transform: translateY(-6px); } }
+.splash-loader { width: 300px; height: 12px; padding: 2px; overflow: hidden; }
+.splash-loader span {
+  width: 30%; height: 100%;
+  animation: loadSlide 1.1s steps(14) infinite;
+}
+@keyframes loadSlide { from { transform: translateX(-110%); } to { transform: translateX(350%); } }
+
+/* Brand: clickable logo with hop and sparks */
+.brand { position: relative; }
+.brand-logo { cursor: pointer; transition: filter .15s; }
+.brand-logo:hover { filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(167,28,177,.7)); }
+.brand-logo.brand-pop { animation: brandPop .7s cubic-bezier(.3,1.6,.5,1); }
+@keyframes brandPop {
+  0% { transform: scale(1) rotate(0); }
+  25% { transform: scale(.85, 1.1) translateY(4px); }
+  55% { transform: scale(1.15) translateY(-10px) rotate(-6deg); }
+  80% { transform: scale(.97) rotate(3deg); }
+  100% { transform: none; }
+}
+.brand-spark {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; pointer-events: none;
+  box-shadow: 0 0 6px currentColor; animation: spark .8s steps(10) forwards;
+}
+@keyframes spark {
+  from { transform: translate(-50%, -50%); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3); opacity: 0; }
+}
+
+/* Join column: players counter neatly under the Join button */
+.join-col { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; }
+.join-col .btn-join { width: 100%; }
+.join-col .server-box {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 0; background: none; border: 0; box-shadow: none; cursor: default;
+}
+.join-col .server-box.hidden { display: none; }
+.join-col .live-dot { width: 8px; height: 8px; border-radius: 50%; animation: livePulse 2s ease-in-out infinite; box-shadow: none; }
+@keyframes livePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(98,232,140,.6); } 50% { box-shadow: 0 0 0 5px rgba(98,232,140,0); } }
+.join-col .server-players { font-size: 10px; line-height: 1; }
+.join-col .server-label { margin: 0; font-size: 11px; line-height: 1; }
+.join-col .server-tooltip { left: 50%; right: auto; transform: translateX(-50%) translateY(6px); }
+.join-col .server-box:hover .server-tooltip { transform: translateX(-50%); }
+
+/* Motion polish */
+.nav-item { transition: transform .12s, filter .12s; }
+.nav-item:not(.active):hover { transform: translateX(3px); }
+.nav-item.active i.px { animation: iconBob 1.8s ease-in-out infinite; }
+@keyframes iconBob { 50% { transform: translateY(-2px); } }
+.links a { transition: transform .12s, background .12s, color .12s; }
+.links a:hover { transform: translateY(-3px); }
+.panel.news-card, .season-card, .patchnote { transition: transform .15s, box-shadow .15s; }
+.news-card:hover, .season-card:hover { transform: translateY(-3px); }
+.community img { transition: transform 6s ease-out; }
+.community:hover img { transform: scale(1.05); }
+.view:not(.hidden) > * { animation: viewIn .35s ease-out both; }
+.view:not(.hidden) > *:nth-child(2) { animation-delay: .05s; }
+.view:not(.hidden) > *:nth-child(3) { animation-delay: .1s; }
+.view:not(.hidden) > *:nth-child(4) { animation-delay: .15s; }
+.view:not(.hidden) > *:nth-child(n+5) { animation-delay: .2s; }
+.swirl { animation: swirlGlow 3s ease-in-out infinite; }
+@keyframes swirlGlow { 50% { filter: drop-shadow(0 0 4px var(--gold)); } }
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo.brand-pop, .brand-spark, .nav-item.active i.px, .view:not(.hidden) > *, .swirl, .join-col .live-dot { animation: none !important; }
+}

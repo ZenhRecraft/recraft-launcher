@@ -17,7 +17,8 @@
     "background": "assets/background.svg",
     "backgroundSize": "cover",
     "logo": "assets/logo.png",
-    "logoFull": "assets/logo-full.png"
+    "logoFull": "assets/logo-full.png",
+    "community": "assets/community.webp"
   },
 
   "content": {
@@ -42,7 +43,7 @@
     ],
     "links": [
       { "label": "Site web", "icon": "web", "url": "https://recraft.fr" },
-      { "label": "Discord", "icon": "chat", "url": "https://discord.gg/gSmpyTqYjf" },
+      { "label": "Discord", "icon": "discord", "url": "https://discord.gg/gSmpyTqYjf" },
       { "label": "Boutique", "icon": "cart", "url": "https://recraft.fr/shop" }
     ]
   },
