@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.4.8",
+  "version": "1.5.0",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.0",
+      "date": "14 octobre 2026",
+      "changes": [
+        "Saison 11 : Re:Craft Prominence II (Fabric 1.20.1)",
+        "Téléchargement du modpack complet depuis le serveur Re:Craft, sans passer par CurseForge",
+        "Réglages graphiques et touches optimisés installés à l'arrivée en S11, puis conservés"
+      ]
+    },
     {
       "version": "1.4.8",
       "date": "11 septembre 2026",
