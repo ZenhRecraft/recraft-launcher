@@ -1,6 +1,6 @@
 {
-  "appName": "RE:CRAFT Launcher",
-  "serverName": "RE:CRAFT",
+  "appName": "Recraft",
+  "serverName": "Recraft",
   "version": "1.5.1",
 
   "minecraft": {
@@ -20,7 +20,7 @@
   },
 
   "content": {
-    "slogan": "Bienvenue sur RE:CRAFT\nSaison 11 sur Prominence II",
+    "slogan": "Bienvenue sur Recraft\nSaison 11 sur Prominence II",
     "voteRewardUrl": "https://recraft.fr/vote",
     "news": [
       {
@@ -41,7 +41,7 @@
     ],
     "links": [
       { "label": "Site web", "icon": "web", "url": "https://recraft.fr" },
-      { "label": "Discord", "icon": "discord", "url": "https://discord.gg/gSmpyTqYjf" },
+      { "label": "Discord", "icon": "discord", "url": "https://recraft.fr/discord" },
       { "label": "Boutique", "icon": "cart", "url": "https://recraft.fr/shop" }
     ]
   },
@@ -60,8 +60,8 @@
       "version": "1.5.0",
       "date": "14 octobre 2026",
       "changes": [
-        "Saison 11 : Re:Craft Prominence II (Fabric 1.20.1)",
-        "Téléchargement du modpack complet depuis le serveur Re:Craft, sans passer par CurseForge",
+        "Saison 11 : Recraft Prominence II (Fabric 1.20.1)",
+        "Téléchargement du modpack complet depuis le serveur Recraft, sans passer par CurseForge",
         "Réglages graphiques et touches optimisés installés à l'arrivée en S11, puis conservés"
       ]
     },
@@ -115,7 +115,7 @@
       "date": "2 septembre 2026",
       "changes": [
         "Nettoyage automatique des fichiers d'une saison précédente au changement de pack (écran de chargement et ressources corrigés)",
-        "Menu multijoueur : logo RE:CRAFT sur le serveur et fin des doublons"
+        "Menu multijoueur : logo Recraft sur le serveur et fin des doublons"
       ]
     },
     {
@@ -223,24 +223,24 @@
   },
 
   "servers": [
-    { "name": "RE:CRAFT", "address": "recraft.fr" }
+    { "name": "Recraft", "address": "recraft.fr" }
   ],
 
   "_comment_serverAliases": "Anciennes adresses du serveur (saisons précédentes / IP interne du lobby) à retirer du menu multijoueur pour éviter les doublons.",
   "serverAliases": ["play.recraft.fr", "play2.recraft.fr", "10.10.10.70:25565", "10.10.10.70"],
 
   "statusServers": [
-    { "_comment": "Compteur de joueurs (somme). En S10, le proxy Velocity 'recraft.fr' agrège déjà tous les backends : un seul ping suffit et évite le double comptage. Adresse au format hote:port.", "name": "RE:CRAFT", "address": "recraft.fr:25565" }
+    { "_comment": "Compteur de joueurs (somme). En S10, le proxy Velocity 'recraft.fr' agrège déjà tous les backends : un seul ping suffit et évite le double comptage. Adresse au format hote:port.", "name": "Recraft", "address": "recraft.fr:25565" }
   ],
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
-    "current": 10,
+    "current": 11,
     "schedule": [
-      { "label": "Pré-ouverture · grade MVP (15h)", "date": "2026-09-02" },
-      { "label": "Ouverture officielle · tous (15h)", "date": "2026-09-05" }
+      { "label": "Pré-ouverture (18h)", "date": "2026-10-14" }
     ],
     "list": [
+      { "n": 11, "name": "Prominence II", "style": "RPG-aventure sur Fabric : classes, quêtes scénarisées, boss et grande exploration, retour du modpack de la saison 2 en version Recraft." },
       { "n": 10, "name": "All the Mons (ATMons)", "style": "Kitchen-sink Cobblemon + All The Mods : capture et combats de créatures, tech et magie à grande échelle." },
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
       { "n": 2, "name": "Prominence II", "style": "RPG-aventure (Hasturian Era) : classes, quêtes scénarisées et grande exploration." },

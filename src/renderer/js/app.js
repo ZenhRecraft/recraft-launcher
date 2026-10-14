@@ -106,14 +106,6 @@ function applyContent() {
     sub.classList.toggle("hidden", sloganLines.length < 2);
   }
 
-  // Bannière communauté (image locale)
-  const comm = $("#community");
-  const commImg = $("#community-img");
-  const commSrc = (CONFIG.theme && CONFIG.theme.community) || "assets/community.png";
-  commImg.onerror = () => comm.classList.add("hidden");
-  commImg.onload = () => comm.classList.remove("hidden");
-  commImg.src = fileUrl(commSrc);
-
   // Season kicker above the slogan.
   const s = CONFIG.seasons || {};
   const cur = (s.list || []).find((x) => x.n === s.current);
@@ -146,13 +138,13 @@ function linkIcon(l) {
   return "link";
 }
 
-/* --------------------------- Actualités ---------------------------- */
+/* --------------------------- News ---------------------------- */
 async function renderNews() {
   const news = $("#news");
   let list = [];
   try { list = await window.api.getNews(); } catch {}
   news.innerHTML = "";
-  if (!list || !list.length) { news.innerHTML = `<p class="empty">Aucune actualité pour le moment.</p>`; return; }
+  if (!list || !list.length) { news.innerHTML = `<p class="empty">Aucune nouveauté pour le moment.</p>`; return; }
   for (const n of list) {
     const card = document.createElement("div");
     card.className = "news-card panel";
@@ -800,7 +792,7 @@ function setupLaunch() {
 function setupBrand() {
   const logo = $("#brand-logo");
   if (!logo) return;
-  logo.title = "RE:CRAFT";
+  logo.title = "Recraft";
   logo.addEventListener("click", () => {
     logo.classList.remove("brand-pop");
     void logo.offsetWidth; // restart the animation
