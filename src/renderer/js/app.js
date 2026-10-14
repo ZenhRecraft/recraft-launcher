@@ -678,6 +678,10 @@ function handleUpdate(info) {
       action.onclick = () => window.api.installUpdate();
       banner.classList.remove("hidden");
       break;
+    case "installing":
+      text.textContent = `Installation de la mise à jour ${info.version || ""}…`;
+      banner.classList.remove("hidden");
+      break;
     default:
       break; // 'error' : on reste silencieux (pas de bruit côté joueur)
   }
@@ -807,6 +811,28 @@ function hideSplash(startedAt) {
   }, wait);
 }
 
+/* -------------------------- Update bootstrap ----------------------- */
+// Runs behind the splash screen before anything else. Resolves false when the
+// launcher can start (up to date, offline or failed update). When an update is
+// installed the app restarts by itself, so the promise never resolves.
+async function bootstrapUpdate() {
+  let res = { updating: false };
+  try { res = await window.api.bootstrapUpdate(); } catch {}
+  if (!res || !res.updating) return false;
+  const status = $("#splash-status");
+  status.classList.remove("hidden");
+  status.textContent = "Mise à jour du launcher…";
+  return new Promise((resolve) => {
+    window.api.onLaunchEvent(({ type, payload }) => {
+      if (type !== "update") return;
+      const u = payload || {};
+      if (u.state === "downloading") status.textContent = `Mise à jour du launcher… ${u.percent || 0}%`;
+      else if (u.state === "installing") status.textContent = "Installation de la mise à jour…";
+      else if (u.state === "error") { status.classList.add("hidden"); resolve(false); }
+    });
+  });
+}
+
 /* ----------------------------- Bootstrap --------------------------- */
 async function init() {
   const startedAt = Date.now();
@@ -824,6 +850,7 @@ async function init() {
   OPTIMIZED_JVM = data.optimizedJvmArgs || "";
 
   applyTheme(data.themeCss);
+  if (await bootstrapUpdate()) return;
   applyContent();
   const mcInfo = CONFIG.minecraft || {};
   const loaderLabel =

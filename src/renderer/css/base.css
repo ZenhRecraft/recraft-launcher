@@ -809,3 +809,5 @@ input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 6px; ba
 @media (prefers-reduced-motion: reduce) {
   .brand-logo.brand-pop, .brand-spark, .nav-item.active i.px, .view:not(.hidden) > *, .swirl, .join-col .live-dot { animation: none !important; }
 }
+
+.splash-status { position: relative; margin-top: 14px; font-family: var(--font-px); font-size: 8px; color: var(--gold); letter-spacing: .04em; text-align: center; }

@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("api", {
   openLauncherDir: () => ipcRenderer.invoke("app:openLauncherDir"),
   openInstanceDir: () => ipcRenderer.invoke("app:openInstanceDir"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
+  bootstrapUpdate: () => ipcRenderer.invoke("update:bootstrap"),
 
   // Mods perso
   listUserMods: () => ipcRenderer.invoke("usermods:list"),

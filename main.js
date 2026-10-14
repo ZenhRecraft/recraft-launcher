@@ -84,46 +84,74 @@ function createWindow() {
   // Une fois l'UI chargée : rejoue le dernier état de MAJ + lance la vérification.
   mainWindow.webContents.on("did-finish-load", () => {
     if (lastUpdateState) send("update", lastUpdateState);
-    setupAutoUpdate();
   });
 }
 
 /* ------------------------- Mise à jour automatique ----------------------- */
-// Auto-update via electron-updater (feed statique hébergé sur recraft.fr). Ne
-// fait rien en développement (pas d'app-update.yml).
-let autoUpdateStarted = false;
-function setupAutoUpdate() {
-  if (autoUpdateStarted || !app.isPackaged) return;
-  autoUpdateStarted = true;
+// Bootstrap: the renderer calls update:bootstrap while the splash screen is
+// shown. If a newer version exists it is downloaded and installed silently,
+// then the launcher restarts on the new version before the home screen opens.
+// No update, no network or any error: the launcher starts normally.
+const UPDATE_CHECK_TIMEOUT_MS = 10000;
+let autoUpdater = null;
 
-  let autoUpdater;
+function loadUpdater() {
+  if (autoUpdater || !app.isPackaged) return autoUpdater;
   try {
     ({ autoUpdater } = require("electron-updater"));
   } catch {
-    return; // dépendance absente -> pas de MAJ auto
+    return null; // dépendance absente -> pas de MAJ auto
   }
-
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
   const setState = (state) => { lastUpdateState = state; send("update", state); };
-
   autoUpdater.on("update-available", (info) =>
     setState({ state: "available", version: info && info.version }));
   autoUpdater.on("download-progress", (p) =>
     send("update", { state: "downloading", percent: Math.round(p.percent || 0) }));
-  autoUpdater.on("update-downloaded", (info) =>
-    setState({ state: "ready", version: info && info.version }));
+  autoUpdater.on("update-downloaded", (info) => {
+    setState({ state: "installing", version: info && info.version });
+    // Silent install, then relaunch on the new version.
+    setTimeout(() => {
+      try { autoUpdater.quitAndInstall(true, true); } catch (e) { console.error("[update]", e); }
+    }, 800);
+  });
   autoUpdater.on("error", (e) =>
     send("update", { state: "error", message: String(e && e.message ? e.message : e) }));
-
-  ipcMain.handle("update:install", () => {
-    try { autoUpdater.quitAndInstall(); } catch (e) { return String(e); }
-    return true;
-  });
-
-  autoUpdater.checkForUpdates().catch((e) => console.error("[update]", e));
+  return autoUpdater;
 }
+
+ipcMain.handle("update:install", () => {
+  try { if (autoUpdater) autoUpdater.quitAndInstall(true, true); } catch (e) { return String(e); }
+  return true;
+});
+
+// Resolves { updating: true } when an update is being downloaded (the app
+// will restart by itself), { updating: false } otherwise.
+ipcMain.handle("update:bootstrap", () => {
+  const updater = loadUpdater();
+  if (!updater) return { updating: false };
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (updating) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      updater.removeListener("update-available", onAvailable);
+      updater.removeListener("update-not-available", onNone);
+      updater.removeListener("error", onNone);
+      resolve({ updating });
+    };
+    const onAvailable = () => finish(true);
+    const onNone = () => finish(false);
+    const timer = setTimeout(onNone, UPDATE_CHECK_TIMEOUT_MS);
+    updater.once("update-available", onAvailable);
+    updater.once("update-not-available", onNone);
+    updater.once("error", onNone);
+    updater.checkForUpdates().catch(onNone);
+  });
+});
 
 // URL de base du serveur de pack (obfusquée), pour les actus distantes.
 function remoteBaseUrl() {
