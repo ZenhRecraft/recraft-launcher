@@ -261,7 +261,7 @@
   "remote": {
     "_comment": "Serveur de pack (fallback + mods bloqués par CurseForge). Adresse obfusquée dans src/backend/endpoint.js. url vide = utilise cette adresse.",
     "enabled": true,
-    "url": ""
+    "url": "https://pack.recraft.fr/s11/pack"
   },
 
   "curseforge": {
