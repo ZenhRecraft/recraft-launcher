@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.3",
+  "version": "1.5.4",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.4",
+      "date": "14 octobre 2026",
+      "changes": [
+        "Les mises à jour du launcher s'installent automatiquement au démarrage",
+        "Fond d'écran épuré",
+        "Seules les 2 dernières nouveautés sont affichées sur l'accueil"
+      ]
+    },
     {
       "version": "1.5.3",
       "date": "14 octobre 2026",
