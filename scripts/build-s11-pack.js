@@ -42,7 +42,8 @@ const FIRST_INSTALL = [
 const ALWAYS = ["servers.dat", "config/ServerBrowser/serverbrowser.conf", "config/fancymenu", "config/paxi"];
 // Server-authoritative files that must never reach players.
 const NEVER_SHIP = ["config/recraftcore/market.json"];
-const MIRROR = ["mods"];
+// FancyMenu layouts are mirrored so layouts from a previous season are removed.
+const MIRROR = ["mods", "config/fancymenu/customization"];
 const COPY_ON_UPDATE = ["config", "defaultconfigs", "modernfix", "datapacks", "resourcepacks", "shaderpacks"];
 const FIRST_INSTALL_TAG = "s11";
 
