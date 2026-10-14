@@ -1,7 +1,7 @@
 {
   "appName": "RE:CRAFT Launcher",
   "serverName": "RE:CRAFT",
-  "version": "1.5.0",
+  "version": "1.5.1",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.1",
+      "date": "14 octobre 2026",
+      "changes": [
+        "Les mods perso de la saison précédente sont désactivés automatiquement (ils faisaient planter le jeu au démarrage)",
+        "Correction de la mise à jour de certains fichiers cachés du modpack",
+        "Écrans de chargement et menus de la saison 10 supprimés"
+      ]
+    },
     {
       "version": "1.5.0",
       "date": "14 octobre 2026",
