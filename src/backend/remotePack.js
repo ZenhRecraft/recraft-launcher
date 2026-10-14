@@ -80,6 +80,9 @@ async function downloadTo(url, dest, attempts = 3) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
       await fsp.mkdir(path.dirname(dest), { recursive: true });
+      // Windows refuses to overwrite a hidden file in place (EPERM), so the
+      // old file is removed first.
+      await fsp.rm(dest, { force: true });
       await fsp.writeFile(dest, buf);
       return;
     } catch (e) {

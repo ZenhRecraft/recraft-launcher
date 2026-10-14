@@ -57,6 +57,8 @@ function sha1(file) {
 
 function walk(dir, base, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    // Dotfiles are skipped like the pack server does (hidden on players' disks).
+    if (e.name.startsWith(".")) continue;
     const full = path.join(dir, e.name);
     if (e.isDirectory()) walk(full, base, out);
     else out.push(path.relative(base, full).split(path.sep).join("/"));
