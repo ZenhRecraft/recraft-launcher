@@ -29,3 +29,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Fix (launcher, 1.4.8):** install() now verifies the patched client (processedClientPresent: a >4 MB client-*-srg.jar under libraries/net/minecraft/client). If missing, it purges versions/<id> + libraries/net/minecraft/client + libraries/net/neoforged/neoform and re-runs the installer; if the patched client still is not produced, it throws a clear message pointing at antivirus / interrupted download instead of launching into "minecraft MISSING".
 **Player fix:** add an antivirus exclusion for %APPDATA%\RecraftLauncher (disable real-time protection during the test), delete versions\neoforge-21.1.248 + libraries\net\minecraft\client + libraries\net\neoforged\neoform, relaunch.
 **Prevention:** Never treat a NeoForge install as complete on the loader profile alone; require the processor-generated patched client to exist.
+
+## [2026-10-14 18:40] CrowdSec bans players downloading the self-hosted S11 pack
+**Context:** full remotePack sync from https://pack.recraft.fr/s11/pack (4157 files).
+**Error:** downloads stall after a few hundred files, nginx logs "[Crowdsec] denied ... with 'ban'".
+**Root cause:** http-crawl-non_statics, http-probing and http-sensitive-files scenarios treat thousands of pack requests as scraping.
+**Fix:** parser whitelist /etc/crowdsec/parsers/s02-enrich/recraft-pack-whitelist.yaml on http_path prefix /s11/pack/ (ptero), then unban.
+**Prevention:** any new pack path served through ptero needs the same whitelist before release; test a full sync from outside first.
