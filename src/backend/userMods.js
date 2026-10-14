@@ -80,6 +80,29 @@ function setEnabled(name, on) {
   return true;
 }
 
+/**
+ * Disables every personal mod when the game target (Minecraft version +
+ * loader) changes, e.g. on a new season: mods built for the previous target
+ * crash the game. They stay listed so the player can re-enable them.
+ * Returns the names that were disabled.
+ */
+function reconcileTarget(mcVersion, loader) {
+  ensureDir();
+  const tagFile = path.join(paths.userModsDir, ".target");
+  const target = `${mcVersion}|${loader || "vanilla"}`;
+  let previous = null;
+  try { previous = fs.readFileSync(tagFile, "utf-8").trim(); } catch {}
+  const disabled = [];
+  if (previous !== target) {
+    for (const name of enabledFileNames()) {
+      setEnabled(name, false);
+      disabled.push(name);
+    }
+    try { fs.writeFileSync(tagFile, target, "utf-8"); } catch {}
+  }
+  return disabled;
+}
+
 /** Copie les mods perso activés dans l'instance (après la synchro du modpack). */
 async function applyTo(gameDir) {
   const modsDir = path.join(gameDir, "mods");
@@ -99,4 +122,4 @@ async function applyTo(gameDir) {
   return applied;
 }
 
-module.exports = { list, enabledFileNames, add, remove, setEnabled, applyTo, ensureDir };
+module.exports = { list, enabledFileNames, add, remove, setEnabled, applyTo, reconcileTarget, ensureDir };

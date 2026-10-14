@@ -36,3 +36,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** http-crawl-non_statics, http-probing and http-sensitive-files scenarios treat thousands of pack requests as scraping.
 **Fix:** parser whitelist /etc/crowdsec/parsers/s02-enrich/recraft-pack-whitelist.yaml on http_path prefix /s11/pack/ (ptero), then unban.
 **Prevention:** any new pack path served through ptero needs the same whitelist before release; test a full sync from outside first.
+
+## [2026-10-14 18:30] S11 crash on startup from S10 personal mods
+**Context:** first S11 (Fabric 1.20.1) launch through the launcher
+**Error:** replaymod preLaunch ClassNotFoundException com.replaymod.core.DummyChainLoadEntryPoint
+**Root cause:** personal mods from S10 (1.21.1 NeoForge jars in usermods/) are re-injected on every launch and kept by the mirror sync
+**Fix:** userMods.reconcileTarget disables all personal mods when MC version or loader changes
+**Prevention:** any season change must invalidate per-player state tied to the game version

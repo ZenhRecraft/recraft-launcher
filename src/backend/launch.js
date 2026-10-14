@@ -172,6 +172,10 @@ async function launchGame(token, config, emit, options = {}) {
   const cfCfg = config.curseforge || {};
   const remoteUrl =
     remoteCfg.url && remoteCfg.url.trim() ? remoteCfg.url.trim() : endpoint.remoteUrl();
+  try {
+    const off = userMods.reconcileTarget(mc.version, mc.loader);
+    if (off.length) emit({ type: "log", payload: `Nouvelle version du jeu : ${off.length} mod(s) perso désactivé(s) (${off.join(", ")}).` });
+  } catch {}
   const userModNames = new Set(userMods.enabledFileNames());
 
   let synced = false;
