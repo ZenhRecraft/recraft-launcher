@@ -180,8 +180,9 @@ async function sync(gameDir, remoteCfg, emit) {
       stat = await fsp.stat(dest);
     } catch {}
     if (!stat || stat.size !== f.size) toDownload.push(f);
-    else if (f.sha1 && (isAlways(f) || (applyFirstInstall && isFirstInstall(f)))) {
-      // Small settings files: same size does not mean same content.
+    else if (f.sha1 && (isUpdate || isAlways(f) || (applyFirstInstall && isFirstInstall(f)))) {
+      // On a new pack version, house jars are often replaced under the same
+      // name, so a matching size is not enough: verify the content too.
       if ((await sha1Stream(dest)) !== f.sha1) toDownload.push(f);
     }
   }
