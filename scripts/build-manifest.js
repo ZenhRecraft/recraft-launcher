@@ -28,6 +28,17 @@ function sha1(file) {
 }
 
 function walk(dir, base, out) {
+  // A managed entry may also be a single file (options.txt, servers.dat).
+  let st;
+  try {
+    st = fs.statSync(dir);
+  } catch {
+    return out;
+  }
+  if (st.isFile()) {
+    out.push({ path: path.relative(base, dir).split(path.sep).join("/"), sha1: sha1(dir), size: st.size });
+    return out;
+  }
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -52,18 +63,25 @@ function main() {
 
   const mirror = local.mirror || ["mods"];
   const copyOnUpdate = local.copyOnUpdate || [];
-  const managedDirs = [...mirror, ...copyOnUpdate];
+  const always = local.always || [];
+  const firstInstall = local.firstInstall || [];
+  const firstInstallTag = local.firstInstallTag || null;
+  const managedDirs = [...new Set([...mirror, ...copyOnUpdate, ...always, ...firstInstall])];
 
-  const files = [];
+  const all = [];
   for (const rel of managedDirs) {
-    walk(path.join(PACK_DIR, rel), PACK_DIR, files);
+    walk(path.join(PACK_DIR, rel), PACK_DIR, all);
   }
+  const files = [...new Map(all.map((f) => [f.path, f])).values()];
 
   const remote = {
     packVersion: local.packVersion,
     generatedAt: new Date().toISOString(),
     mirror,
     copyOnUpdate,
+    always,
+    firstInstall,
+    firstInstallTag,
     files: files.sort((a, b) => a.path.localeCompare(b.path)),
   };
 

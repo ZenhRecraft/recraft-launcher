@@ -4,12 +4,10 @@
   "version": "1.4.8",
 
   "minecraft": {
-    "version": "1.21.1",
-    "loader": "neoforge",
-    "neoforgeVersion": "21.1.248",
-    "loaderVersionId": "neoforge-21.1.248",
-    "neoforgeInstaller": "forge/neoforge-21.1.248-installer.jar",
-    "javaMajor": 21
+    "version": "1.20.1",
+    "loader": "fabric",
+    "fabricLoader": "0.19.3",
+    "javaMajor": 17
   },
 
   "theme": {
@@ -259,6 +257,6 @@
 
   "curseforge": {
     "_comment": "Téléchargement du modpack via l'API CurseForge (proxy). La clé API reste sur le SERVEUR (variable d'env CF_API_KEY), jamais dans le launcher. enabled=true : le launcher récupère <serveur>/cf/manifest et télécharge depuis le CDN CurseForge (mods bloqués -> serveur de pack).",
-    "enabled": true
+    "enabled": false
   }
 }

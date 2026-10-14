@@ -98,10 +98,10 @@ async function readMarker(gameDir) {
   }
 }
 
-async function writeMarker(gameDir, version) {
+async function writeMarker(gameDir, version, firstInstallTag) {
   await fsp.writeFile(
     path.join(gameDir, REMOTE_MARKER),
-    JSON.stringify({ packVersion: version, syncedAt: new Date().toISOString() }, null, 2),
+    JSON.stringify({ packVersion: version, firstInstallTag, syncedAt: new Date().toISOString() }, null, 2),
     "utf-8"
   );
 }
@@ -136,6 +136,13 @@ async function sync(gameDir, remoteCfg, emit) {
   const isUpdate = marker.packVersion !== manifest.packVersion;
   const mirror = manifest.mirror || ["mods"];
   const copyOnUpdate = manifest.copyOnUpdate || [];
+  // always: re-checked by hash on every launch (server list, menu layout).
+  // firstInstall: player settings, written once per firstInstallTag (e.g. a new
+  // season), then left to the player even across pack updates.
+  const always = manifest.always || [];
+  const firstInstall = manifest.firstInstall || [];
+  const firstInstallTag = manifest.firstInstallTag || null;
+  const applyFirstInstall = !!firstInstallTag && marker.firstInstallTag !== firstInstallTag;
   // Sécurité : rejette toute entrée dont le chemin sortirait de gameDir
   // (traversée). Un serveur/manifeste compromis ne peut donc pas écrire
   // ailleurs (ex : dossier Démarrage de Windows).
@@ -150,12 +157,17 @@ async function sync(gameDir, remoteCfg, emit) {
   // Cibles : le miroir + l'installateur Forge (TOUJOURS, pour qu'il soit
   // récupérable même si supprimé/en quarantaine) + (si nouvelle version) le
   // reste des dossiers copyOnUpdate. La vérif par taille évite tout re-DL inutile.
-  const targets = files.filter(
-    (f) =>
+  const isFirstInstall = (f) => inDirs(f.path, firstInstall);
+  const isAlways = (f) => inDirs(f.path, always);
+  const targets = files.filter((f) => {
+    if (isFirstInstall(f)) return applyFirstInstall;
+    return (
       inDirs(f.path, mirror) ||
       inDirs(f.path, ["forge"]) ||
+      isAlways(f) ||
       (isUpdate && inDirs(f.path, copyOnUpdate))
-  );
+    );
+  });
 
   await fsp.mkdir(gameDir, { recursive: true });
 
@@ -168,6 +180,10 @@ async function sync(gameDir, remoteCfg, emit) {
       stat = await fsp.stat(dest);
     } catch {}
     if (!stat || stat.size !== f.size) toDownload.push(f);
+    else if (f.sha1 && (isAlways(f) || (applyFirstInstall && isFirstInstall(f)))) {
+      // Small settings files: same size does not mean same content.
+      if ((await sha1Stream(dest)) !== f.sha1) toDownload.push(f);
+    }
   }
 
   // Téléchargement parallèle + vérification d'intégrité du fichier reçu.
@@ -220,7 +236,7 @@ async function sync(gameDir, remoteCfg, emit) {
     }
   }
 
-  await writeMarker(gameDir, manifest.packVersion);
+  await writeMarker(gameDir, manifest.packVersion, applyFirstInstall ? firstInstallTag : marker.firstInstallTag || null);
   return { ok: true, packVersion: manifest.packVersion, downloaded: total, removed };
 }
 

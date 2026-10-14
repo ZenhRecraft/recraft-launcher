@@ -356,6 +356,14 @@ function sha1Stream(file) {
 }
 
 async function walk(dir, base, out) {
+  // A managed entry may also be a single file (options.txt, servers.dat).
+  try {
+    const st = await fsp.stat(dir);
+    if (st.isFile()) {
+      out.push({ path: path.relative(base, dir).split(path.sep).join("/"), full: dir, size: st.size });
+      return out;
+    }
+  } catch { return out; }
   let entries;
   try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
@@ -389,7 +397,10 @@ async function rebuildManifest() {
     }
     const mirror = local.mirror || ["mods"];
     const copyOnUpdate = local.copyOnUpdate || [];
-    const managedDirs = [...mirror, ...copyOnUpdate];
+    const always = local.always || [];
+    const firstInstall = local.firstInstall || [];
+    const firstInstallTag = local.firstInstallTag || null;
+    const managedDirs = [...new Set([...mirror, ...copyOnUpdate, ...always, ...firstInstall])];
 
     const oldHashes = new Map();
     try {
@@ -399,17 +410,20 @@ async function rebuildManifest() {
 
     const raw = [];
     for (const rel of managedDirs) await walk(path.join(ROOT, rel), ROOT, raw);
+    const seen = new Set();
 
     const files = [];
     let hashed = 0;
     for (const f of raw) {
+      if (seen.has(f.path)) continue;
+      seen.add(f.path);
       let sha1 = oldHashes.get(f.path + "|" + f.size);
       if (!sha1) { sha1 = await sha1Stream(f.full); hashed++; }
       files.push({ path: f.path, sha1, size: f.size });
     }
     files.sort((a, b) => a.path.localeCompare(b.path));
 
-    const remote = { packVersion: local.packVersion, generatedAt: new Date().toISOString(), mirror, copyOnUpdate, files };
+    const remote = { packVersion: local.packVersion, generatedAt: new Date().toISOString(), mirror, copyOnUpdate, always, firstInstall, firstInstallTag, files };
     const tmp = MANIFEST + ".tmp";
     await fsp.writeFile(tmp, JSON.stringify(remote, null, 2), "utf-8");
     await fsp.rename(tmp, MANIFEST);

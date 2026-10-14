@@ -853,7 +853,9 @@ async function init() {
   applyContent();
   const mcInfo = CONFIG.minecraft || {};
   const loaderLabel =
-    mcInfo.loader === "neoforge"
+    mcInfo.loader === "fabric"
+      ? `Fabric ${mcInfo.fabricLoader || "?"}`
+      : mcInfo.loader === "neoforge"
       ? `NeoForge ${mcInfo.neoforgeVersion || "?"}`
       : `Forge ${mcInfo.forgeVersion || "?"}`;
   $("#pack-info").innerHTML =

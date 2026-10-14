@@ -9,6 +9,7 @@ const packManager = require("./packManager");
 const remotePack = require("./remotePack");
 const curseforgePack = require("./curseforgePack");
 const neoforge = require("./neoforge");
+const fabric = require("./fabric");
 const userMods = require("./userMods");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
@@ -237,8 +238,15 @@ async function launchGame(token, config, emit, options = {}) {
   //    installateur officiel, puis lancé en version custom).
   let forgeInstaller = null;   // -> opts.forge (Forge uniquement)
   let neoforgeSetup = null;    // -> { versionId, minecraftJar, customArgs } (NeoForge)
+  let fabricSetup = null;      // -> { versionId } (Fabric)
 
-  if (mc.loader === "neoforge") {
+  if (mc.loader === "fabric") {
+    fabricSetup = await fabric.prepare(
+      gameDir,
+      { mcVersion: mc.version || "1.20.1", loaderVersion: mc.fabricLoader },
+      emit
+    );
+  } else if (mc.loader === "neoforge") {
     const installer = packManager.resolveForgeInstaller(mc.neoforgeInstaller, gameDir);
     if (!installer) {
       throw new Error(
@@ -286,7 +294,9 @@ async function launchGame(token, config, emit, options = {}) {
   // Loader : Forge (opts.forge géré par MCLC) ou NeoForge (version custom + les
   // arguments JVM du profil, que MCLC n'injecte pas pour une version custom).
   let loaderCustomArgs = [];
-  if (neoforgeSetup) {
+  if (fabricSetup) {
+    opts.version.custom = fabricSetup.versionId;
+  } else if (neoforgeSetup) {
     opts.version.custom = neoforgeSetup.versionId;
     opts.overrides.minecraftJar = neoforgeSetup.minecraftJar;
     loaderCustomArgs = neoforgeSetup.customArgs || [];

@@ -38,3 +38,6 @@ deploy-nodejs/pack/
 # Copies de pack éventuelles ailleurs (sécurité)
 **/mods/*.jar
 **/*.dylib
+
+# Self-hosted S11 pack build output
+/pack-s11/
