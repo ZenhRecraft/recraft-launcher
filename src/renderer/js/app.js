@@ -139,32 +139,10 @@ function linkIcon(l) {
 }
 
 /* --------------------------- News ---------------------------- */
-async function renderNews() {
-  const news = $("#news");
-  let list = [];
-  try { list = await window.api.getNews(); } catch {}
-  news.innerHTML = "";
-  if (!list || !list.length) { news.innerHTML = `<p class="empty">Aucune nouveauté pour le moment.</p>`; return; }
-  for (const n of list) {
-    const card = document.createElement("div");
-    card.className = "news-card panel";
-    if (n.image) {
-      const img = document.createElement("img");
-      img.className = "news-img";
-      img.alt = "";
-      img.src = fileUrl(n.image);
-      img.onerror = () => img.remove();
-      card.appendChild(img);
-    }
-    const body = document.createElement("div");
-    body.className = "news-body";
-    const h3 = document.createElement("h3"); h3.textContent = n.title || "";
-    const date = document.createElement("div"); date.className = "date"; date.textContent = n.date || "";
-    const p = document.createElement("p"); p.textContent = n.body || "";
-    body.append(h3, date, p);
-    card.appendChild(body);
-    news.appendChild(card);
-  }
+// The home "Nouveautés" section shows the latest launcher patch notes.
+const HOME_PATCHNOTES = 3;
+function renderNews() {
+  fillPatchNotes($("#news"), HOME_PATCHNOTES);
 }
 
 /* --------------------------- Compte à rebours ---------------------- */
@@ -269,8 +247,12 @@ async function renderSeasons() {
 
 /* --------------------------- Notes de version ---------------------- */
 function renderPatchNotes() {
-  const box = $("#patchnotes-list");
-  const notes = (CONFIG && CONFIG.patchNotes) || [];
+  fillPatchNotes($("#patchnotes-list"));
+}
+
+function fillPatchNotes(box, limit) {
+  const all = (CONFIG && CONFIG.patchNotes) || [];
+  const notes = limit ? all.slice(0, limit) : all;
   box.innerHTML = "";
   if (!notes.length) {
     box.innerHTML = `<p class="empty">Aucune note de version pour le moment.</p>`;

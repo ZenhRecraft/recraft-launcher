@@ -247,7 +247,6 @@
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
     "current": 11,
     "schedule": [
-      { "label": "Pré-ouverture (18h)", "date": "2026-10-14" }
     ],
     "list": [
       { "n": 11, "name": "Prominence II", "style": "RPG-aventure sur Fabric : classes, quêtes scénarisées, boss et grande exploration, retour du modpack de la saison 2 en version Recraft." },
