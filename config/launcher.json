@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.2",
+  "version": "1.5.3",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.3",
+      "date": "14 octobre 2026",
+      "changes": [
+        "Les nouveautés du launcher s'affichent sur l'accueil",
+        "Compte à rebours de saison retiré de l'accueil"
+      ]
+    },
     {
       "version": "1.5.2",
       "date": "14 octobre 2026",
