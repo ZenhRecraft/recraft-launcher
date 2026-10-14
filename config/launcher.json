@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.1",
+  "version": "1.5.2",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,16 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.2",
+      "date": "14 octobre 2026",
+      "changes": [
+        "Nouveau nom : Recraft",
+        "Infos de la saison 11 (Prominence II) dans la page Saisons",
+        "Actualités renommées en Nouveautés, Mes mods en Mods",
+        "Nouveau lien Discord"
+      ]
+    },
     {
       "version": "1.5.1",
       "date": "14 octobre 2026",
