@@ -140,7 +140,7 @@ function linkIcon(l) {
 
 /* --------------------------- News ---------------------------- */
 // The home "Nouveautés" section shows the latest launcher patch notes.
-const HOME_PATCHNOTES = 3;
+const HOME_PATCHNOTES = 2;
 function renderNews() {
   fillPatchNotes($("#news"), HOME_PATCHNOTES);
 }
