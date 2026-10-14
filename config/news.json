@@ -2,21 +2,21 @@
   "_comment": "ACTUALITES du launcher : éditez librement ce fichier. Chaque entrée : { title, date, body, image }. 'image' est OPTIONNEL : soit un chemin relatif au dossier theme/ (ex: \"assets/news/maj-s10.png\" après avoir déposé l'image dans theme/assets/news/), soit une URL http(s) (téléchargée et mise en cache automatiquement). Pour mettre à jour les actus de TOUS les joueurs sans qu'ils retéléchargent le launcher, déposez un fichier news.json (même format) à la racine de votre serveur de pack : il a la priorité.",
   "news": [
     {
-      "title": "Saison 10 : All the Mons est ouverte !",
-      "date": "5 septembre 2026",
-      "body": "La saison 10 est lancée pour tout le monde sur le modpack All the Mons (Cobblemon + All The Mods). Adresse unique du serveur : recraft.fr. Cliquez sur JOUER : tout se synchronise automatiquement, aucun téléchargement manuel.",
+      "title": "Saison 11 : Re:Craft Prominence II",
+      "date": "14 octobre 2026",
+      "body": "La saison 11 arrive sur le modpack Prominence II (Fabric 1.20.1). Pré-ouverture aujourd'hui à 18h. Cliquez sur JOUER, le launcher télécharge tout le modpack automatiquement depuis nos serveurs, aucun passage par CurseForge. Le premier lancement peut prendre plusieurs minutes.",
       "image": ""
     },
     {
       "title": "Comment jouer",
       "date": "",
-      "body": "Connectez-vous avec votre compte Microsoft, réglez la RAM dans Paramètres (sauvegarde automatique), puis cliquez sur JOUER. L'adresse du serveur est recraft.fr.",
+      "body": "Mettez le launcher à jour (automatique au démarrage), connectez-vous avec votre compte Microsoft, réglez la RAM dans Paramètres (8 Go conseillés), puis cliquez sur JOUER. Java 17 est requis. L'adresse du serveur est recraft.fr.",
       "image": ""
     },
     {
       "title": "Votez pour RE:CRAFT",
       "date": "",
-      "body": "Soutenez le serveur en votant : c'est rapide, ça aide RE:CRAFT à grandir et ça vous rapporte des récompenses en jeu. Bouton Voter en haut à droite.",
+      "body": "Soutenez le serveur en votant. C'est rapide, ça aide RE:CRAFT à grandir et ça vous rapporte des récompenses en jeu. Bouton Voter en haut à droite.",
       "image": ""
     }
   ]
