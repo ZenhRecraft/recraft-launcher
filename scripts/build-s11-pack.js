@@ -39,7 +39,9 @@ const FIRST_INSTALL = [
   "config/immediatelyfast.json",
 ];
 // Re-checked on every launch.
-const ALWAYS = ["servers.dat", "config/ServerBrowser/serverbrowser.conf", "config/fancymenu/customization"];
+const ALWAYS = ["servers.dat", "config/ServerBrowser/serverbrowser.conf", "config/fancymenu", "config/paxi"];
+// Server-authoritative files that must never reach players.
+const NEVER_SHIP = ["config/recraftcore/market.json"];
 const MIRROR = ["mods"];
 const COPY_ON_UPDATE = ["config", "defaultconfigs", "modernfix", "datapacks", "resourcepacks", "shaderpacks"];
 const FIRST_INSTALL_TAG = "s11";
@@ -88,7 +90,10 @@ function main() {
   // 2. Overrides (configs, house mods, options, servers.dat...).
   const ovr = path.join(tmp, "overrides");
   const ovrFiles = fs.existsSync(ovr) ? walk(ovr, ovr, []) : [];
-  for (const rel of ovrFiles) copy(path.join(ovr, rel), path.join(OUT, rel));
+  for (const rel of ovrFiles) {
+    if (NEVER_SHIP.includes(rel)) continue;
+    copy(path.join(ovr, rel), path.join(OUT, rel));
+  }
   console.log(`Overrides: ${ovrFiles.length} files`);
 
   // 3. CurseForge files, taken from the instance.
