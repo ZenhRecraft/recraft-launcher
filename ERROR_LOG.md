@@ -43,3 +43,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** personal mods from S10 (1.21.1 NeoForge jars in usermods/) are re-injected on every launch and kept by the mirror sync
 **Fix:** userMods.reconcileTarget disables all personal mods when MC version or loader changes
 **Prevention:** any season change must invalidate per-player state tied to the game version
+
+## [2026-10-16] S11 pack build missing house mods in moderation
+**Context:** building pack 11.1.0 with build-s11-pack.js
+**Error:** "10 CurseForge file(s) not found in the instance"
+**Root cause:** house mods freshly uploaded to CurseForge are not in any instance's minecraftinstance.json
+**Fix:** optional 4th argument extraFiles.json mapping fileID to a local jar
+**Prevention:** ask the modpack session for the uploaded jars plus fileID map before building

@@ -16,7 +16,10 @@
  * from scratch on each run.
  *
  * Usage:
- *   node scripts/build-s11-pack.js <client.zip> <instanceDir> <packVersion>
+ *   node scripts/build-s11-pack.js <client.zip> <instanceDir> <packVersion> [extraFiles.json]
+ *
+ * extraFiles.json maps a CurseForge fileID to a local jar path (relative to
+ * the JSON file), for files not installed through the instance.
  *
  * @author zenh
  */
@@ -73,9 +76,9 @@ function copy(src, dest) {
 }
 
 function main() {
-  const [zipPath, instDir, packVersion] = process.argv.slice(2);
+  const [zipPath, instDir, packVersion, extraPath] = process.argv.slice(2);
   if (!zipPath || !instDir || !packVersion) {
-    die("usage: node scripts/build-s11-pack.js <client.zip> <instanceDir> <packVersion>");
+    die("usage: node scripts/build-s11-pack.js <client.zip> <instanceDir> <packVersion> [extraFiles.json]");
   }
 
   // 1. Extract the export into a temp dir (tar ships with Windows 10+).
@@ -107,11 +110,16 @@ function main() {
     const dir = (a.categorySection && a.categorySection.path) || "mods";
     byFileId.set(f.id, { name: f.fileNameOnDisk, dir });
   }
+  const extra = extraPath ? JSON.parse(fs.readFileSync(extraPath, "utf-8")) : {};
+  for (const [id, jar] of Object.entries(extra)) {
+    const abs = path.resolve(path.dirname(extraPath), jar);
+    byFileId.set(Number(id), { name: path.basename(abs), dir: "mods", src: abs });
+  }
   const missing = [];
   const counts = {};
   for (const f of cf.files) {
     const hit = byFileId.get(f.fileID);
-    const src = hit && path.join(instDir, hit.dir, hit.name);
+    const src = hit && (hit.src || path.join(instDir, hit.dir, hit.name));
     if (!hit || !fs.existsSync(src)) {
       missing.push(`${f.projectID}/${f.fileID}`);
       continue;
