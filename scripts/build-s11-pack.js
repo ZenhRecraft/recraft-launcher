@@ -113,7 +113,9 @@ function main() {
   const extra = extraPath ? JSON.parse(fs.readFileSync(extraPath, "utf-8")) : {};
   for (const [id, jar] of Object.entries(extra)) {
     const abs = path.resolve(path.dirname(extraPath), jar);
-    byFileId.set(Number(id), { name: path.basename(abs), dir: "mods", src: abs });
+    // "resourcepacks/x.zip" targets that folder; a bare file name goes to mods.
+    const dir = jar.includes("/") ? jar.split("/")[0] : "mods";
+    byFileId.set(Number(id), { name: path.basename(abs), dir, src: abs });
   }
   const missing = [];
   const counts = {};
@@ -127,7 +129,7 @@ function main() {
     copy(src, path.join(OUT, hit.dir, hit.name));
     counts[hit.dir] = (counts[hit.dir] || 0) + 1;
   }
-  if (missing.length) die(`${missing.length} CurseForge file(s) not found in the instance: ${missing.slice(0, 8).join(", ")}`);
+  if (missing.length) die(`${missing.length} CurseForge file(s) not found in the instance: ${missing.join(", ")}`);
   console.log("CurseForge files:", counts);
 
   fs.rmSync(tmp, { recursive: true, force: true });
