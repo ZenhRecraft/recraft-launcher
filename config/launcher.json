@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.4",
+  "version": "1.5.5",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.5",
+      "date": "18 octobre 2026",
+      "changes": [
+        "Correction de l'adresse du serveur, le launcher utilise play.recraft.fr",
+        "Les anciennes entrées recraft.fr sont retirées de la liste des serveurs",
+        "Le compteur de joueurs en ligne fonctionne à nouveau"
+      ]
+    },
     {
       "version": "1.5.4",
       "date": "14 octobre 2026",
