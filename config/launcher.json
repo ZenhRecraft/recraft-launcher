@@ -246,18 +246,18 @@
 
   "server": {
     "_comment": "Serveur par défaut (rétro-compat). La liste 'servers' ci-dessous fait foi.",
-    "address": "recraft.fr"
+    "address": "play.recraft.fr"
   },
 
   "servers": [
-    { "name": "Recraft", "address": "recraft.fr" }
+    { "name": "Recraft", "address": "play.recraft.fr" }
   ],
 
   "_comment_serverAliases": "Anciennes adresses du serveur (saisons précédentes / IP interne du lobby) à retirer du menu multijoueur pour éviter les doublons.",
-  "serverAliases": ["play.recraft.fr", "play2.recraft.fr", "10.10.10.70:25565", "10.10.10.70"],
+  "serverAliases": ["recraft.fr", "recraft.fr:25565", "play2.recraft.fr", "10.10.10.70:25565", "10.10.10.70"],
 
   "statusServers": [
-    { "_comment": "Compteur de joueurs (somme). En S10, le proxy Velocity 'recraft.fr' agrège déjà tous les backends : un seul ping suffit et évite le double comptage. Adresse au format hote:port.", "name": "Recraft", "address": "recraft.fr:25565" }
+    { "_comment": "Compteur de joueurs (somme). En S10, le proxy Velocity 'play.recraft.fr' agrège déjà tous les backends : un seul ping suffit et évite le double comptage. Adresse au format hote:port.", "name": "Recraft", "address": "play.recraft.fr:25565" }
   ],
 
   "seasons": {
