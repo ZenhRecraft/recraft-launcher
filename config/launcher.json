@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.5",
+  "version": "1.5.6",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.6",
+      "date": "24 octobre 2026",
+      "changes": [
+        "Connexion Microsoft simplifiée, le code est rempli automatiquement",
+        "Plus besoin de recopier le code, il suffit de valider dans le navigateur"
+      ]
+    },
     {
       "version": "1.5.5",
       "date": "18 octobre 2026",
