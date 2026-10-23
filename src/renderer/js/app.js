@@ -726,16 +726,10 @@ function setupLaunch() {
         $("#device-code").textContent = info.userCode || "--------";
         const link = $("#device-link");
         if (link) link.onclick = (e) => { e.preventDefault(); if (info.url) window.api.openExternal(info.url); };
-        const copy = $("#device-copy");
-        if (copy) copy.onclick = () => {
-          if (navigator.clipboard && info.userCode) navigator.clipboard.writeText(info.userCode);
-          copy.textContent = "Copié";
-          setTimeout(() => (copy.textContent = "Copier le code"), 1500);
-        };
         const cancel = $("#device-cancel");
         if (cancel) cancel.onclick = () => { $("#device-box").classList.add("hidden"); setStatus("Connexion annulée."); };
         $("#device-box").classList.remove("hidden");
-        setStatus("Connexion : saisis le code " + (info.userCode || "") + " sur microsoft.com/link.");
+        setStatus("Connexion : valide la connexion Microsoft dans ton navigateur.");
         break;
       }
       case "log": appendLog(payload); break;

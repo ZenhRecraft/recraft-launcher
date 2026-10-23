@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -385,7 +385,8 @@ ipcMain.handle("auth:silent", async () => {
 
 ipcMain.handle("auth:login", async () => {
   const res = await auth.login((info) => {
-    // Ouvre microsoft.com/link et transmet le code à afficher au joueur.
+    // Copies the code, opens microsoft.com/link with it pre-filled, and shows the modal.
+    if (info && info.userCode) clipboard.writeText(info.userCode);
     if (info && info.url) shell.openExternal(info.url);
     send("device-code", info);
   });

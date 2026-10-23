@@ -149,7 +149,10 @@ async function deviceLogin(onCode) {
   }
   const { device_code, user_code, verification_uri, interval, expires_in } = start.json;
   if (typeof onCode === "function") {
-    onCode({ userCode: user_code, url: verification_uri || "https://www.microsoft.com/link" });
+    // "otc" pre-fills the code on microsoft.com/link, so the player has nothing to type.
+    const base = verification_uri || "https://www.microsoft.com/link";
+    const url = base + (base.includes("?") ? "&" : "?") + "otc=" + encodeURIComponent(user_code);
+    onCode({ userCode: user_code, url });
   }
 
   let waitMs = (interval || 5) * 1000;
