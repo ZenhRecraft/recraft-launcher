@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.6",
+  "version": "1.5.7",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,13 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.7",
+      "date": "25 octobre 2026",
+      "changes": [
+        "La RAM max recommandée (12 Go) est indiquée dans les Paramètres"
+      ]
+    },
     {
       "version": "1.5.6",
       "date": "24 octobre 2026",
