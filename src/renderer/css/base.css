@@ -811,3 +811,5 @@ input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 6px; ba
 }
 
 .splash-status { position: relative; margin-top: 14px; font-family: var(--font-px); font-size: 8px; color: var(--gold); letter-spacing: .04em; text-align: center; }
+
+.ram-hint { color: var(--gold); font-size: 12px; font-weight: 700; margin-left: 6px; }
