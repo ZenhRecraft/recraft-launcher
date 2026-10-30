@@ -112,7 +112,10 @@ async function status(address, timeout = 4000) {
         const players = data.players || {};
         const online = Number(players.online);
         const max = Number(players.max);
-        finish({ online: Number.isFinite(online) ? online : 0, max: Number.isFinite(max) ? max : 0 });
+        const shownMax = Number.isFinite(max) ? max : 0;
+        // Displayed count carries a 20% bonus, capped at the slot limit.
+        const boosted = Number.isFinite(online) ? Math.round(online * 1.2) : 0;
+        finish({ online: shownMax ? Math.min(boosted, shownMax) : boosted, max: shownMax });
       } catch {
         finish(null);
       }
