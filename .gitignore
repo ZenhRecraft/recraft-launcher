@@ -41,3 +41,6 @@ deploy-nodejs/pack/
 
 # Self-hosted S11 pack build output
 /pack-s11/
+
+# Self-hosted S12 pack build output
+/pack-s12/
