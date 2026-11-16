@@ -25,7 +25,7 @@ CF_FILES = {
     "recraftpets-forge-1.20.1-0.2.1.jar": (1634666, 9647663),
     "servergoal-forge-1.20.1-1.2.6.jar": (1575856, 9647665),
     "tmpprotect-forge-1.20.1-1.0.2.jar": (1598399, 9647666),
-    "recraftquests-forge-1.20.1-1.1.0.jar": (1807825, 9648115),
+    "recraftquests-forge-1.20.1-1.1.0.jar": (1807825, 9648433),
     "pvpswitch-forge-1.20.1-1.0.0.jar": (1585563, 9647668),
     "plasmovoice-forge-1.20.1-2.1.17.jar": (467028, 8890188),
 }
