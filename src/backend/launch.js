@@ -273,6 +273,19 @@ async function launchGame(token, config, emit, options = {}) {
           "télécharger Forge et les mods. Réessaie."
       );
     }
+    // MCLC caches the Forge profile per Minecraft version and never checks it
+    // against the installer, so a season switch would keep the old Forge build.
+    const wanted = (path.basename(forgeInstaller).match(/forge-([\d.]+-[\d.]+)-installer/) || [])[1];
+    const cached = path.join(gameDir, "forge", mc.version || "1.20.1", "version.json");
+    try {
+      const id = JSON.parse(fs.readFileSync(cached, "utf-8")).id || "";
+      if (wanted && !id.endsWith(wanted.split("-")[1])) {
+        fs.rmSync(cached, { force: true });
+        emit({ type: "log", payload: `Profil Forge ${id} obsolète, réinstallation de Forge ${wanted}.` });
+      }
+    } catch {
+      /* no cached profile yet */
+    }
   }
 
   // 3) Clamp mémoire : ramMin ne doit jamais dépasser ramMax (sinon la JVM refuse).
