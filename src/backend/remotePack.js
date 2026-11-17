@@ -137,7 +137,12 @@ async function sync(gameDir, remoteCfg, emit) {
 
   const marker = await readMarker(gameDir);
   const isUpdate = marker.packVersion !== manifest.packVersion;
-  const mirror = manifest.mirror || ["mods"];
+  const mirror = [...(manifest.mirror || ["mods"])];
+  // KubeJS scripts left over from a previous season break the new pack at
+  // startup, so they are always mirrored (extra files removed).
+  for (const d of ["kubejs/startup_scripts", "kubejs/server_scripts", "kubejs/client_scripts"]) {
+    if (!mirror.includes(d)) mirror.push(d);
+  }
   const copyOnUpdate = manifest.copyOnUpdate || [];
   // always: re-checked by hash on every launch (server list, menu layout).
   // firstInstall: player settings, written once per firstInstallTag (e.g. a new
