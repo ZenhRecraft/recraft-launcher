@@ -1,12 +1,12 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.8",
+  "version": "1.5.9",
 
   "minecraft": {
     "version": "1.20.1",
-    "loader": "fabric",
-    "fabricLoader": "0.19.3",
+    "loader": "forge",
+    "forgeInstaller": "forge/forge-1.20.1-47.4.0-installer.jar",
     "javaMajor": 17
   },
 
@@ -20,7 +20,7 @@
   },
 
   "content": {
-    "slogan": "Bienvenue sur Recraft\nSaison 11 sur Prominence II",
+    "slogan": "Bienvenue sur Recraft\nSaison 12 sur Society: Sunlit Valley",
     "voteRewardUrl": "https://recraft.fr/vote",
     "news": [
       {
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.9",
+      "date": "17 novembre 2026",
+      "changes": [
+        "Saison 12 : Society: Sunlit Valley (Forge 1.20.1)",
+        "Installation automatique de Forge 47.4.0",
+        "Nouvelle fiche de la saison 12 dans la page Saisons"
+      ]
+    },
     {
       "version": "1.5.8",
       "date": "30 octobre 2026",
@@ -293,10 +302,11 @@
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
-    "current": 11,
+    "current": 12,
     "schedule": [
     ],
     "list": [
+      { "n": 12, "name": "Society: Sunlit Valley", "style": "Ferme et village cosy sur Forge : agriculture, Create, mods Recraft, chat vocal de proximité et traduction française complète." },
       { "n": 11, "name": "Prominence II", "style": "RPG-aventure sur Fabric : classes, quêtes scénarisées, boss et grande exploration, retour du modpack de la saison 2 en version Recraft." },
       { "n": 10, "name": "All the Mons (ATMons)", "style": "Kitchen-sink Cobblemon + All The Mods : capture et combats de créatures, tech et magie à grande échelle." },
       { "n": 1, "name": "Soulrend", "style": "RPG d'action dark fantasy : donjons, boss épiques et progression par le combat." },
