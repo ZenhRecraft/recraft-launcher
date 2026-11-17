@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.9",
+  "version": "1.5.10",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.10",
+      "date": "17 novembre 2026",
+      "changes": [
+        "Correction du lancement de la saison 12",
+        "Nettoyage automatique des anciens scripts des saisons précédentes"
+      ]
+    },
     {
       "version": "1.5.9",
       "date": "17 novembre 2026",
