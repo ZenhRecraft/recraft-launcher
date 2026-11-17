@@ -36,8 +36,10 @@ const DROP_JARS = [/^NeoAuth-/i];
 const MIRROR = ["mods", "config/fancymenu/customization"];
 const COPY_ON_UPDATE = [
   "config", "defaultconfigs", "configureddefaults", "kubejs", "patchouli_books",
-  "modernfix", "resourcepacks", "shaderpacks",
+  "modernfix", "resourcepacks", "shaderpacks", "forge",
 ];
+// Forge installer the launcher runs, resolved from minecraft.forgeInstaller.
+const FORGE_INSTALLER = path.join(__dirname, "..", "..", "s12", "forge", "forge-1.20.1-47.4.0-installer.jar");
 const FIRST_INSTALL_TAG = "s12";
 
 function die(msg) {
@@ -93,6 +95,8 @@ function main() {
   const seed = path.join(ovr, "configureddefaults", "options.txt");
   if (!fs.existsSync(path.join(OUT, "options.txt")) && fs.existsSync(seed)) copy(seed, path.join(OUT, "options.txt"));
   console.log(`Overrides: ${ovrFiles.length} files`);
+  if (!fs.existsSync(FORGE_INSTALLER)) die("Forge installer missing: " + FORGE_INSTALLER);
+  copy(FORGE_INSTALLER, path.join(OUT, "forge", path.basename(FORGE_INSTALLER)));
 
   // 2. CurseForge files.
   const byId = new Map(JSON.parse(fs.readFileSync(resolvedPath, "utf-8")).map((r) => [r.fileID, r.fileName]));
