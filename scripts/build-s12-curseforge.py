@@ -20,7 +20,7 @@ CF_FILES = {
     "rebox-forge-1.20.1-0.8.5.jar": (1585578, 9638561),
     "recraftcore-forge-1.20.1-2.1.11.jar": (1598552, 9638505),
     "dailybingo-forge-1.20.1-0.1.1.jar": (1585584, 9647656),
-    "itowt-forge-1.20.1-2.1.1.jar": (1598544, 9647657),
+    "itowt-forge-1.20.1-2.1.3.jar": (1598544, 9677209),
     "recraftevents-forge-1.20.1-1.0.2.jar": (1691761, 9647658),
     "recraftpets-forge-1.20.1-0.2.1.jar": (1634666, 9647663),
     "servergoal-forge-1.20.1-1.2.6.jar": (1575856, 9647665),
