@@ -50,3 +50,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** house mods freshly uploaded to CurseForge are not in any instance's minecraftinstance.json
 **Fix:** optional 4th argument extraFiles.json mapping fileID to a local jar
 **Prevention:** ask the modpack session for the uploaded jars plus fileID map before building
+
+## [2026-11-22 18:10] CrowdSec bans players, launcher says "fetch failed"
+**Context:** players on launcher 1.5.10 could not sync the S12 pack.
+**Error:** "Serveur de modpack injoignable (fetch failed)", then fallback to "Modpack local v1.0.0".
+**Root cause:** an older launcher in CurseForge mode requested /cf/manifest and /mods/<file> on the pack host root. The 404s triggered crowdsecurity/http-probing, which banned the player IP for 4 h. The existing whitelist only covered /s11/pack/.
+**Fix:** removed the ban, added /etc/crowdsec/parsers/s02-enrich/recraft-launcher-whitelist.yaml (UA node on /mods/, /cf/, /news.json).
+**Prevention:** when a player reports "fetch failed", check `cscli decisions list` on ptero first.
