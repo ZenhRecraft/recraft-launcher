@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.10",
+  "version": "1.5.11",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,13 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.11",
+      "date": "25 novembre 2026",
+      "changes": [
+        "Nettoyage complet de l'installation à chaque changement de modpack"
+      ]
+    },
     {
       "version": "1.5.10",
       "date": "17 novembre 2026",
