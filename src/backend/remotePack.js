@@ -179,6 +179,24 @@ async function sync(gameDir, remoteCfg, emit) {
 
   await fsp.mkdir(gameDir, { recursive: true });
 
+  // Modpack change (new firstInstallTag on an existing install): everything the
+  // pack manages is wiped first, so nothing from the previous pack (scripts,
+  // datapacks, configs, mods) survives. Worlds, screenshots, resource packs,
+  // shaders and player mods are kept.
+  if (applyFirstInstall && marker.packVersion) {
+    emit({ type: "status", payload: "Nouveau modpack : nettoyage de l'ancienne installation…" });
+    const keepMods = remoteCfg.userModFileNames instanceof Set ? remoteCfg.userModFileNames : new Set();
+    const wipeDirs = ["kubejs", "config", "defaultconfigs", "configureddefaults", "patchouli_books", "modernfix"];
+    for (const d of wipeDirs) {
+      const abs = safeResolve(gameDir, d);
+      if (abs) await fsp.rm(abs, { recursive: true, force: true }).catch(() => {});
+    }
+    for (const rel of await listLocalFiles(path.join(gameDir, "mods"), gameDir, [])) {
+      if (keepMods.has(path.basename(rel))) continue;
+      await fsp.unlink(path.join(gameDir, rel)).catch(() => {});
+    }
+  }
+
   // À télécharger : fichier absent OU taille différente (pas de re-hash global).
   const toDownload = [];
   for (const f of targets) {
