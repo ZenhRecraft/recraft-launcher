@@ -57,3 +57,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** an older launcher in CurseForge mode requested /cf/manifest and /mods/<file> on the pack host root. The 404s triggered crowdsecurity/http-probing, which banned the player IP for 4 h. The existing whitelist only covered /s11/pack/.
 **Fix:** removed the ban, added /etc/crowdsec/parsers/s02-enrich/recraft-launcher-whitelist.yaml (UA node on /mods/, /cf/, /news.json).
 **Prevention:** when a player reports "fetch failed", check `cscli decisions list` on ptero first.
+
+## [2026-11-25 00:00] Pack 4.1.13A published with stale manifest entries
+**Context:** Published pack-s12 as s12-4.1.13A after patching only crash_assistant config.
+**Error:** Launch stalled after the Java line, sync threw "Pack incomplet sur le serveur : 1 fichier(s) introuvable(s) (ex : config/carryon-common.toml)".
+**Root cause:** Five files in pack-s12 had been edited locally (carryon, two ftbquests chapters, ftbquestlocalizer fr_fr, Recraft Tags.zip) without updating size/sha1 in manifest.remote.json. The integrity check rejects them.
+**Fix:** Recomputed size/sha1 from the actual files, uploaded only manifest.remote.json.
+**Prevention:** Before every pack upload, run a full size+sha1 check of manifest.remote.json against pack-s12 and refuse to publish on any mismatch.
