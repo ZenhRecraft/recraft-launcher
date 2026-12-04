@@ -64,3 +64,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** Five files in pack-s12 had been edited locally (carryon, two ftbquests chapters, ftbquestlocalizer fr_fr, Recraft Tags.zip) without updating size/sha1 in manifest.remote.json. The integrity check rejects them.
 **Fix:** Recomputed size/sha1 from the actual files, uploaded only manifest.remote.json.
 **Prevention:** Before every pack upload, run a full size+sha1 check of manifest.remote.json against pack-s12 and refuse to publish on any mismatch.
+
+## [2026-12-04 00:00] Fresh install fails with ClassNotFoundException cpw.mods.modlauncher.Launcher
+**Context:** New player, launcher fresh install, Forge 1.20.1 47.4.0, managed Java 17.
+**Error:** ForgeWrapper Main.main, Caused by java.lang.ClassNotFoundException: cpw.mods.modlauncher.Launcher. Nothing in the log panel before the patch.
+**Root cause:** modlauncher-10.0.9.jar on the player's disk was corrupt or truncated. MCLC only checks that a library exists, never its sha1, so it is never repaired.
+**Fix:** launch.js verifies size+sha1 of every downloadable library in the cached Forge profile and deletes invalid ones so MCLC re-downloads them. Launch errors are now also written to the log panel.
+**Prevention:** Never trust file existence for downloaded jars, always verify the hash given by the profile.
