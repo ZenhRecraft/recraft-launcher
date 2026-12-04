@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.11",
+  "version": "1.5.12",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.12",
+      "date": "4 décembre 2026",
+      "changes": [
+        "Réparation automatique des fichiers Forge corrompus",
+        "Les erreurs de lancement apparaissent maintenant dans les logs"
+      ]
+    },
     {
       "version": "1.5.11",
       "date": "25 novembre 2026",
