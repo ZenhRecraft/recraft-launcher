@@ -758,6 +758,8 @@ function setupLaunch() {
         break;
       case "error":
         setStatus("Erreur : " + payload);
+        // Also written to the log panel, so players can copy it when reporting.
+        appendLog("ERREUR : " + payload);
         $("#log").classList.remove("hidden");
         $("#progress").classList.add("hidden");
         launching = false;
