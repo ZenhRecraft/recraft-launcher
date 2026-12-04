@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { Client } = require("minecraft-launcher-core");
@@ -283,6 +284,34 @@ async function launchGame(token, config, emit, options = {}) {
         fs.rmSync(cached, { force: true });
         emit({ type: "log", payload: `Profil Forge ${id} obsolète, réinstallation de Forge ${wanted}.` });
       }
+    } catch {
+      /* no cached profile yet */
+    }
+    // MCLC only checks that a library file exists, so a truncated or blocked
+    // download (antivirus, network cut) is never repaired and Forge fails with
+    // ClassNotFoundException. Invalid downloadable libraries are deleted here so
+    // MCLC fetches them again.
+    try {
+      const profile = JSON.parse(fs.readFileSync(cached, "utf-8"));
+      let bad = 0;
+      for (const lib of profile.libraries || []) {
+        const a = lib.downloads && lib.downloads.artifact;
+        if (!a || !a.url || !a.path || !a.sha1) continue;
+        const file = path.join(gameDir, "libraries", a.path);
+        let ok = false;
+        try {
+          const buf = fs.readFileSync(file);
+          ok = (!a.size || buf.length === a.size) &&
+            crypto.createHash("sha1").update(buf).digest("hex") === a.sha1;
+        } catch {
+          continue; // missing: MCLC downloads it anyway
+        }
+        if (!ok) {
+          fs.rmSync(file, { force: true });
+          bad += 1;
+        }
+      }
+      if (bad) emit({ type: "log", payload: `${bad} librairie(s) Forge corrompue(s), nouveau téléchargement.` });
     } catch {
       /* no cached profile yet */
     }
