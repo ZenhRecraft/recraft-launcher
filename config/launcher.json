@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.12",
+  "version": "1.5.13",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,16 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.13",
+      "date": "14 décembre 2026",
+      "changes": [
+        "Chaque erreur affiche un code clair, avec les boutons Réessayer, Réparer et Envoyer les journaux",
+        "Vérifications avant l'installation (espace disque, mémoire, accès aux serveurs de Mojang et Forge)",
+        "Si le serveur du pack est injoignable, le launcher ne lance plus un ancien pack en silence",
+        "Statistiques anonymes d'erreurs, désactivables dans les réglages"
+      ]
+    },
     {
       "version": "1.5.12",
       "date": "4 décembre 2026",

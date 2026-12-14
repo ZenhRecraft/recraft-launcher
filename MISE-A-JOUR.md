@@ -1,81 +1,64 @@
-# Mises à jour automatiques du launcher
+# Launcher updates / Mises à jour du launcher
 
-Le launcher se met à jour **tout seul** via les **Releases GitHub** : les joueurs
-n'ont plus jamais besoin de retélécharger le `.exe`. Au démarrage, le launcher
-vérifie s'il existe une version plus récente, la télécharge en arrière-plan, puis
-propose un bouton **« Redémarrer »** pour l'installer.
+## English
 
-Techniquement : `electron-updater` lit les Releases d'un dépôt **public** dédié
-(`ZenhRecraft/recraft-launcher-releases`). On utilise un dépôt **séparé et public**
-pour les releases (et non le dépôt source qui est privé) afin que les joueurs
-puissent télécharger les mises à jour **sans authentification**, tout en gardant
-l'IP du serveur privée (elle reste uniquement dans le dépôt source).
+The launcher updates itself through `electron-updater` with the `generic` provider. It reads
+`https://recraft.fr/telechargements/latest.yml`, downloads the installer in the background and
+offers a restart. The stable public link `https://recraft.fr/download` always resolves to the
+installer named in `latest.yml`, so nothing else needs editing when a version ships.
 
----
+### Publishing a version
 
-## ⚙️ Configuration (une seule fois)
+1. Bump `version` in `package.json`, `package-lock.json` (two places) and `config/launcher.json`,
+   and add a `patchNotes` entry at the top of `config/launcher.json`.
+2. Check the UI. Run `npm start`, or render it off screen when a recording is in progress.
+3. Build with `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win --publish never`.
+4. Upload `Recraft-Launcher-Setup-<version>.exe`, its `.blockmap`, then `latest.yml` last, into
+   `/var/www/azuriom/public/telechargements` of the `azuriom` container. Keep the previous
+   `latest.yml` as `latest.yml.<old version>` and restore the owner of each file.
+5. Check over HTTPS that `latest.yml` shows the new version, that `/download` redirects to the new
+   installer and that the sha512 of the downloaded installer matches `latest.yml`.
+6. Commit, tag `v<version>` and push. The tag starts the GitHub Actions build, which publishes
+   nothing.
+7. Submit the new installer to Microsoft as a false positive at
+   `https://www.microsoft.com/en-us/wdsi/filesubmission` (Software developer, Microsoft Defender
+   Antivirus, "Incorrectly detected as malware/malicious"), signed in with the owner's Microsoft
+   account. Do it for every version, because the installer is not signed yet.
 
-1. **Créer le dépôt public des releases**
-   - Sur GitHub : nouveau dépôt **public** nommé `recraft-launcher-releases`
-     (compte `ZenhRecraft`). Il peut rester vide, ne mettez **aucun code** dedans.
+### Code signing
 
-2. **Créer un token d'accès** (pour que le CI puisse y publier)
-   - GitHub → *Settings* → *Developer settings* → *Personal access tokens* →
-     **Tokens (classic)** → *Generate new token (classic)*.
-   - Cochez la case **`repo`**. Validez et **copiez le token**.
+Free signing is requested from the SignPath Foundation for this public MIT repository. Until it is
+granted, step 7 is the only way to reduce SmartScreen and Defender warnings.
 
-3. **Ajouter le token comme secret dans le dépôt source** (`recraft-launcher`)
-   - *Settings* → *Secrets and variables* → *Actions* → *New repository secret*.
-   - Nom : **`GH_RELEASE_TOKEN`** — Valeur : le token copié.
+## Français
 
-C'est terminé. Vous n'aurez plus jamais à refaire ces étapes.
+Le launcher se met à jour tout seul avec `electron-updater` et le fournisseur `generic`. Il lit
+`https://recraft.fr/telechargements/latest.yml`, télécharge l'installateur en arrière plan puis
+propose de redémarrer. Le lien public `https://recraft.fr/download` suit toujours l'installateur
+indiqué dans `latest.yml`, il n'y a donc rien d'autre à modifier à chaque version.
 
----
+### Publier une version
 
-## 🚀 Publier une nouvelle version
+1. Monter `version` dans `package.json`, `package-lock.json` (deux endroits) et
+   `config/launcher.json`, et ajouter une entrée `patchNotes` en tête de `config/launcher.json`.
+2. Vérifier l'interface avec `npm start`, ou la rendre hors écran pendant un enregistrement.
+3. Compiler avec `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win --publish never`.
+4. Déposer `Recraft-Launcher-Setup-<version>.exe`, son `.blockmap`, puis `latest.yml` en dernier,
+   dans `/var/www/azuriom/public/telechargements` du conteneur `azuriom`. Garder l'ancien
+   `latest.yml` sous `latest.yml.<ancienne version>` et remettre le propriétaire de chaque fichier.
+5. Vérifier en HTTPS que `latest.yml` annonce la nouvelle version, que `/download` redirige vers le
+   nouvel installateur et que le sha512 de l'installateur téléchargé correspond à `latest.yml`.
+6. Commiter, taguer `v<version>` et pousser. Le tag lance la compilation GitHub Actions, qui ne
+   publie rien.
+7. Soumettre le nouvel installateur à Microsoft comme faux positif sur
+   `https://www.microsoft.com/en-us/wdsi/filesubmission` (Software developer, Microsoft Defender
+   Antivirus, "Incorrectly detected as malware/malicious"), connecté avec le compte Microsoft du
+   propriétaire. À faire à chaque version, tant que l'installateur n'est pas signé.
 
-À chaque fois que vous modifiez le launcher :
+### Signature du code
 
-1. **Incrémentez le numéro de version** dans `package.json`
-   (champ `"version"`, ex. `1.1.0` → `1.1.1`). Mettez aussi à jour
-   `config/launcher.json` (champ `"version"`) si vous voulez l'afficher.
-
-2. **Validez et poussez** :
-   ```bash
-   git add -A
-   git commit -m "Launcher v1.1.1"
-   git push
-   ```
-
-3. **Créez et poussez le tag** correspondant (c'est lui qui déclenche la build) :
-   ```bash
-   git tag v1.1.1
-   git push origin v1.1.1
-   ```
-
-4. **GitHub Actions** compile automatiquement Windows / Linux / macOS et
-   **publie directement** la Release sur `recraft-launcher-releases`, avec les
-   fichiers d'installation **et** les métadonnées d'auto-update
-   (`latest.yml`, `latest-linux.yml`, `latest-mac.yml`).
-
-   ➡️ Aucune action manuelle : dès que le build réussit, **tous les joueurs
-   reçoivent la mise à jour** automatiquement au prochain lancement du launcher.
-   (Publication automatique grâce à `"releaseType": "release"` dans `package.json`.)
-
-> ⚠️ **À retenir** (déjà réglé, pour info) :
-> - Le dépôt de releases ne doit **pas** être vide : il a été initialisé avec un
->   README. Ne le supprimez pas.
-> - Le secret `GH_RELEASE_TOKEN` doit exister **avant** de pousser le tag, sinon
->   le build échoue avec « GitHub Personal Access Token is not set ». Si ça arrive :
->   ajoutez le secret puis relancez le build (Actions → la run échouée → *Re-run all jobs*).
-
-> 💡 **Premiers joueurs / changement de version majeure** : l'auto-update ne
-> fonctionne que pour les joueurs ayant **déjà** une version ≥ 1.1.0. Les joueurs
-> encore en 1.0.x doivent télécharger le nouveau `.exe` **une dernière fois** à la
-> main. Ensuite, toutes les MAJ sont automatiques.
-
-5. Vérifiez (optionnel) sur **`recraft-launcher-releases` → Releases** que la
-   version apparaît bien comme *Latest*.
+La signature gratuite est demandée à la SignPath Foundation pour ce dépôt public sous licence MIT.
+En attendant, l'étape 7 est le seul moyen de réduire les avertissements SmartScreen et Defender.
 
 ---
 
