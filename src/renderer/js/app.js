@@ -364,6 +364,7 @@ function collectSettings() {
     javaPath: $("#javaPath").value,
     gameDir: $("#gameDir").value,
     keepLauncherOpen: $("#keepLauncherOpen").checked,
+    telemetry: $("#telemetry").checked,
   };
 }
 
@@ -391,6 +392,7 @@ async function loadSettingsUI() {
   $("#javaPath").value = s.javaPath;
   $("#gameDir").value = s.gameDir;
   $("#keepLauncherOpen").checked = s.keepLauncherOpen;
+  $("#telemetry").checked = s.telemetry !== false;
   syncRam();
 }
 
@@ -411,6 +413,9 @@ function setupSettingsActions() {
   }
   $("#fullscreen").onchange = autoSave;
   $("#keepLauncherOpen").onchange = autoSave;
+  $("#telemetry").onchange = autoSave;
+  $("#btn-repair").onclick = () => doRepair();
+  $("#btn-journal").onclick = () => openJournal(lastErrorCode);
 
   $("#jvm-optimize").onclick = () => { $("#jvmArgs").value = OPTIMIZED_JVM; autoSave(); };
 
@@ -559,15 +564,12 @@ async function openProfile() {
 /* --------------------------- Serveurs / statut --------------------- */
 let lastServerStatus = null;
 
-// Liste normalisée des serveurs côté UI (servers[] sinon server unique).
+// Open servers only, as sent by the main process from the remote config.
 function serversList() {
-  if (CONFIG && Array.isArray(CONFIG.servers) && CONFIG.servers.length) {
+  if (CONFIG && Array.isArray(CONFIG.servers)) {
     return CONFIG.servers
       .filter((s) => s && s.address)
       .map((s, i) => ({ name: s.name || `Serveur ${i + 1}`, address: s.address }));
-  }
-  if (CONFIG && CONFIG.server && CONFIG.server.address) {
-    return [{ name: CONFIG.serverName || "Serveur", address: CONFIG.server.address }];
   }
   return [];
 }
@@ -636,16 +638,20 @@ function hideServerMenu() { $("#server-menu").classList.add("hidden"); }
 
 async function doLogin() {
   setStatus("Connexion Microsoft en cours…");
+  let r;
   try {
-    const profile = await window.api.authLogin();
-    renderAccount(profile);
-    renderSeasons();
-    setStatus("Connecté en tant que " + profile.name);
+    r = await window.api.authLogin();
   } catch (e) {
-    $("#device-box").classList.add("hidden");
-    const msg = (e.message || String(e)).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
-    setStatus("Échec de connexion : " + msg);
+    r = { ok: false, error: { code: "E-AUTH", title: "Connexion au compte impossible", detail: String(e.message || e) } };
   }
+  if (r && r.ok) {
+    renderAccount(r.profile);
+    renderSeasons();
+    setStatus("Connecté en tant que " + r.profile.name);
+    return;
+  }
+  $("#device-box").classList.add("hidden");
+  showError(r && r.error, doLogin);
 }
 
 function updatePlayButton() {
@@ -691,6 +697,7 @@ function handleUpdate(info) {
 // serverAddress falsy = lancement simple ; chaîne = connexion directe à ce serveur.
 async function startLaunch(serverAddress) {
   if (launching) return;
+  lastRetry = () => startLaunch(serverAddress);
   launching = true;
   hideServerMenu();
   updatePlayButton();
@@ -699,21 +706,125 @@ async function startLaunch(serverAddress) {
   try {
     const opts = serverAddress ? { directConnect: true, serverAddress } : {};
     const r = await window.api.launch(opts);
-    if (r && r.alreadyRunning) { launching = false; updatePlayButton(); }
+    // Failures arrive as an "error" event (shown in the error box).
+    if (r && (r.alreadyRunning || r.ok === false)) { launching = false; updatePlayButton(); }
   } catch (e) {
-    setStatus("Erreur : " + (e.message || e));
+    showError({ code: "E-LAUNCH", title: "Le jeu n'a pas pu être lancé", detail: String(e.message || e) }, lastRetry);
     launching = false;
     updatePlayButton();
   }
 }
 
+/* ------------------------- Errors and support ---------------------- */
+const HELP_URL = "https://recraft.fr/launcher";
+let lastErrorCode = "";
+let lastRetry = null;
+
+// info: {code, title, cause, action, help, detail} from the main process,
+// or a plain string from older code paths.
+function showError(info, retry) {
+  const e = typeof info === "string" || !info ? { code: "E-LAUNCH", title: "Erreur", detail: String(info || "") } : info;
+  lastErrorCode = e.code || "";
+  if (retry) lastRetry = retry;
+  setStatus(`Erreur ${e.code || ""}, ${e.title || ""}`.trim());
+  appendLog(`ERREUR [${e.code || "?"}] ${e.title || ""}${e.detail ? " (" + e.detail + ")" : ""}`);
+  $("#error-code").textContent = e.code || "Erreur";
+  $("#error-title").textContent = e.title || "Erreur";
+  $("#error-cause").textContent = e.cause || "";
+  $("#error-action").textContent = e.action || "";
+  const det = $("#error-detail");
+  det.textContent = e.detail ? "Détail technique " + e.detail : "";
+  det.classList.toggle("hidden", !e.detail);
+  $("#error-help").onclick = (ev) => { ev.preventDefault(); window.api.openExternal(e.help || HELP_URL); };
+  $("#error-retry").style.display = lastRetry ? "" : "none";
+  $("#error-retry").onclick = () => { hideError(); if (lastRetry) lastRetry(); };
+  $("#error-repair").onclick = () => { hideError(); doRepair(); };
+  $("#error-journal").onclick = () => { hideError(); openJournal(e.code); };
+  $("#error-close").onclick = hideError;
+  $("#error-box").classList.remove("hidden");
+}
+function hideError() { $("#error-box").classList.add("hidden"); }
+
+function openJournal(code) {
+  $("#journal-ask").classList.remove("hidden");
+  $("#journal-result").classList.add("hidden");
+  $("#journal-send").disabled = false;
+  $("#journal-cancel").onclick = () => $("#journal-box").classList.add("hidden");
+  $("#journal-close").onclick = () => $("#journal-box").classList.add("hidden");
+  $("#journal-send").onclick = async () => {
+    $("#journal-send").disabled = true;
+    $("#journal-send").textContent = "Envoi…";
+    let r;
+    try { r = await window.api.uploadLog(code || ""); }
+    catch (e) { r = { ok: false, error: String(e.message || e) }; }
+    $("#journal-send").textContent = "Envoyer";
+    $("#journal-ask").classList.add("hidden");
+    $("#journal-result").classList.remove("hidden");
+    const ref = $("#journal-ref");
+    if (r && r.ok) {
+      $("#journal-msg").textContent = "Journal envoyé. Donne cette référence dans le salon d'aide du Discord Recraft.";
+      ref.textContent = r.ref;
+      ref.classList.remove("hidden");
+      appendLog("Journal envoyé, référence " + r.ref);
+    } else {
+      $("#journal-msg").textContent =
+        "L'envoi a échoué (" + ((r && r.error) || "erreur inconnue") + "). Réessaie plus tard, ou copie les logs du launcher et poste-les dans le salon d'aide du Discord.";
+      ref.classList.add("hidden");
+    }
+  };
+  $("#journal-box").classList.remove("hidden");
+}
+
+async function doRepair() {
+  if (launching) return;
+  launching = true;
+  lastRetry = () => doRepair();
+  updatePlayButton();
+  $("#btn-repair").disabled = true;
+  $("#progress").classList.remove("hidden");
+  setStatus("Réparation en cours…");
+  let r;
+  try { r = await window.api.repair(); }
+  catch (e) { r = { ok: false, error: { code: "E-LAUNCH", title: "Réparation impossible", detail: String(e.message || e) } }; }
+  launching = false;
+  $("#btn-repair").disabled = false;
+  $("#progress").classList.add("hidden");
+  $("#progress-bar").style.width = "0%";
+  updatePlayButton();
+  if (r && r.busy) { setStatus("Le jeu est lancé, ferme-le avant de réparer."); return; }
+  if (!r || !r.ok) return; // the error box is opened by the "error" event
+  const rep = r.report || {};
+  const parts = [`${rep.checked || 0} fichier(s) vérifié(s)`, `${rep.downloaded || 0} retéléchargé(s)`];
+  if (rep.removed) parts.push(`${rep.removed} en trop supprimé(s)`);
+  parts.push(`${rep.libsFixed || 0} librairie(s) Forge réparée(s)`);
+  parts.push(rep.javaFixed ? "Java réinstallé" : "Java en ordre");
+  const msg = "Réparation terminée, " + parts.join(", ") + ".";
+  setStatus(msg);
+  appendLog(msg);
+}
+
+async function maybeShowTelemetryNotice() {
+  let s;
+  try { s = await window.api.getSettings(); } catch { return; }
+  if (!s || s.telemetryNoticeShown || s.telemetry === false) return;
+  const box = $("#telemetry-box");
+  const close = async (enabled) => {
+    box.classList.add("hidden");
+    await window.api.saveSettings({ telemetryNoticeShown: true, telemetry: enabled });
+    $("#telemetry").checked = enabled;
+  };
+  $("#telemetry-ok").onclick = () => close(true);
+  $("#telemetry-off").onclick = () => close(false);
+  box.classList.remove("hidden");
+}
+
 function setupLaunch() {
   $("#btn-play").onclick = () => startLaunch(null);
-  // "Rejoindre" : connexion directe au serveur RE:CRAFT (play.recraft.fr).
+  // "Rejoindre": direct connect to the join host from the remote config.
   $("#btn-join").onclick = (e) => {
     e.stopPropagation();
     const servers = serversList();
-    const addr = servers.length ? servers[0].address : "play.recraft.fr";
+    const addr = (CONFIG && CONFIG.joinHost) || (servers.length ? servers[0].address : "play.recraft.fr");
     startLaunch(addr);
   };
 
@@ -757,9 +868,8 @@ function setupLaunch() {
         updatePlayButton();
         break;
       case "error":
-        setStatus("Erreur : " + payload);
         // Also written to the log panel, so players can copy it when reporting.
-        appendLog("ERREUR : " + payload);
+        showError(payload, lastRetry);
         $("#log").classList.remove("hidden");
         $("#progress").classList.add("hidden");
         launching = false;
@@ -882,6 +992,7 @@ async function init() {
   if (profile) { setStatus("Reconnecté en tant que " + profile.name); renderSeasons(); }
 
   hideSplash(startedAt);
+  setTimeout(maybeShowTelemetryNotice, 1600);
 }
 
 init();

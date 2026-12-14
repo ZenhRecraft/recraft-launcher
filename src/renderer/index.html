@@ -51,6 +51,65 @@
       </div>
     </div>
 
+    <!-- Error with its code, what to do and the support actions -->
+    <div class="device-box hidden" id="error-box">
+      <div class="device-card panel framed info-card">
+        <div class="err-code" id="error-code">E-XXX</div>
+        <h2 id="error-title">Erreur</h2>
+        <p class="err-cause" id="error-cause"></p>
+        <p class="err-action" id="error-action"></p>
+        <p class="err-detail hidden" id="error-detail"></p>
+        <p><a href="#" id="error-help">Aide sur recraft.fr/launcher</a></p>
+        <div class="info-actions">
+          <button class="mbtn c-green" id="error-retry">Réessayer</button>
+          <button class="mbtn c-orange" id="error-repair">Réparer</button>
+          <button class="mbtn c-blue" id="error-journal">Envoyer mon journal</button>
+          <button class="mbtn c-dark" id="error-close">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log upload confirmation and result -->
+    <div class="device-box hidden" id="journal-box">
+      <div class="device-card panel framed info-card">
+        <h2>Envoyer mon journal</h2>
+        <div id="journal-ask">
+          <p>Le launcher va envoyer à l'équipe Recraft les éléments suivants.</p>
+          <ul class="info-list">
+            <li>Le journal du launcher pour cette session.</li>
+            <li>Les 400 dernières lignes du journal du jeu (latest.log), qui contiennent ton pseudo Minecraft.</li>
+            <li>La version du launcher, ton système, la mémoire du PC et le code d'erreur s'il y en a un.</li>
+          </ul>
+          <p>Les jetons de connexion et le nom de ton dossier Windows sont masqués avant l'envoi. Rien d'autre n'est envoyé.</p>
+          <div class="info-actions">
+            <button class="mbtn c-blue" id="journal-send">Envoyer</button>
+            <button class="mbtn c-dark" id="journal-cancel">Annuler</button>
+          </div>
+        </div>
+        <div class="hidden" id="journal-result">
+          <p id="journal-msg"></p>
+          <div class="device-code hidden" id="journal-ref"></div>
+          <div class="info-actions">
+            <button class="mbtn c-dark" id="journal-close">Fermer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- One time notice about anonymous statistics -->
+    <div class="device-box hidden" id="telemetry-box">
+      <div class="device-card panel framed info-card">
+        <h2>Statistiques anonymes</h2>
+        <p>Pour repérer les problèmes d'installation, le launcher envoie de courts signaux anonymes, par exemple un lancement réussi ou un code d'erreur.</p>
+        <p>Chaque signal contient seulement le type d'évènement, le code d'erreur éventuel, la version du launcher, ton système, la saison et un numéro tiré au hasard à chaque ouverture du launcher. Aucun pseudo, aucun compte, aucune adresse.</p>
+        <p>Tu peux les couper à tout moment dans les paramètres.</p>
+        <div class="info-actions">
+          <button class="mbtn c-green" id="telemetry-ok">Compris</button>
+          <button class="mbtn c-dark" id="telemetry-off">Désactiver</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Player profile -->
     <div class="modal-box hidden" id="profile-box">
       <div class="modal-card panel framed profile-card">
@@ -172,7 +231,7 @@
                 <button class="mbtn sm c-orange" id="jvm-optimize" title="Restaurer les arguments JVM optimisés">Optimisés</button>
               </div>
             </label>
-            <label>Chemin Java (laisser vide = géré automatiquement ; la saison actuelle requiert Java 17)
+            <label>Chemin Java (laisser vide pour que le launcher le gère, la saison actuelle requiert Java 17)
               <div class="row">
                 <input type="text" id="javaPath" spellcheck="false" />
                 <button class="mbtn sm c-dark" id="pick-java">Parcourir</button>
@@ -185,6 +244,16 @@
               </div>
             </label>
             <label class="checkbox"><input type="checkbox" id="keepLauncherOpen" /> Garder le launcher ouvert après lancement</label>
+          </fieldset>
+
+          <fieldset class="panel">
+            <legend>Dépannage</legend>
+            <p class="field-note">Réparer vérifie chaque fichier du modpack, retélécharge ceux qui manquent ou sont abîmés, puis contrôle Forge et Java.</p>
+            <div class="row">
+              <button class="mbtn sm c-orange" id="btn-repair">Réparer l'installation</button>
+              <button class="mbtn sm c-blue" id="btn-journal">Envoyer mon journal</button>
+            </div>
+            <label class="checkbox"><input type="checkbox" id="telemetry" /> Statistiques anonymes (aucun pseudo ni compte envoyé)</label>
           </fieldset>
 
           <div class="settings-actions">
