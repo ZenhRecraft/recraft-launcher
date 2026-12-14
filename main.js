@@ -8,13 +8,18 @@ const paths = require("./src/backend/paths");
 const settingsStore = require("./src/backend/settings");
 const configStore = require("./src/backend/config");
 const auth = require("./src/backend/auth");
-const { launchGame } = require("./src/backend/launch");
+const { launchGame, repairInstall } = require("./src/backend/launch");
 const packManager = require("./src/backend/packManager");
 const serverStatus = require("./src/backend/serverStatus");
 const newsStore = require("./src/backend/news");
 const stats = require("./src/backend/stats");
 const userMods = require("./src/backend/userMods");
 const endpoint = require("./src/backend/endpoint");
+const remoteConfig = require("./src/backend/remoteConfig");
+const remotePack = require("./src/backend/remotePack");
+const telemetry = require("./src/backend/telemetry");
+const logUpload = require("./src/backend/logUpload");
+const { LauncherError, classify, describe } = require("./src/backend/errors");
 
 let mainWindow = null;
 // Token + profil Minecraft courants (gardés côté main, jamais exposés au renderer).
@@ -162,7 +167,18 @@ function remoteBaseUrl() {
 
 let minimizeTimer = null;
 
+// A game that exits with an error within this delay counts as a crash.
+const CRASH_WINDOW_MS = 10 * 60 * 1000;
+
+/** Player facing error object (code, title, cause, action, help) from any error. */
+function errorInfo(e, fallback) {
+  if (e instanceof LauncherError) return describe(e.code, e.detail);
+  return describe(classify(e, fallback), (e && e.message) || String(e));
+}
+
 function send(type, payload) {
+  if (type === "log" || type === "status") logUpload.record(payload);
+  else if (type === "error") logUpload.record("ERREUR " + (payload && payload.code ? `[${payload.code}] ${payload.detail || payload.title}` : payload));
   // Si le jeu se ferme/échoue, on annule la minimisation programmée (ne pas
   // cacher le launcher alors qu'un échec vient de survenir).
   if (type === "error" || type === "close") {
@@ -177,7 +193,21 @@ function send(type, payload) {
   }
 }
 
-app.whenReady().then(createWindow);
+// Remote launcher config: fetched once at start (5 s max), awaited by the
+// handlers that need it. Telemetry starts once it is known.
+let remoteReady = Promise.resolve();
+app.whenReady().then(() => {
+  remoteReady = remoteConfig.refresh(remoteBaseUrl()).catch(() => {});
+  let season = "";
+  try { season = (configStore.load().seasons || {}).current || ""; } catch {}
+  telemetry.init({
+    version: app.getVersion(),
+    pack: season,
+    enabled: () => settingsStore.load().telemetry !== false,
+  });
+  remoteReady.then(() => telemetry.track("app_start"));
+  createWindow();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
@@ -200,9 +230,21 @@ function resolveGameDir() {
 }
 
 // Config exposée au renderer : on retire les champs sensibles (endpoint distant).
+// The multiplayer list and the join host come from the remote config.
 function rendererConfig(config) {
   const { remote, auth, ...safe } = config;
+  safe.servers = remoteConfig.serverLists().open;
+  safe.joinHost = remoteConfig.joinHost();
   return safe;
+}
+
+/** Version of the installed pack (remote marker), else the embedded one. */
+async function installedPackVersion() {
+  try {
+    const m = await remotePack.readMarker(resolveGameDir());
+    if (m && m.packVersion) return m.packVersion;
+  } catch {}
+  return packManager.readManifestVersion();
 }
 
 function readThemeCss() {
@@ -214,13 +256,14 @@ function readThemeCss() {
 }
 
 ipcMain.handle("config:get", async () => {
+  await remoteReady;
   const config = configStore.load();
   return {
     config: rendererConfig(config),
     themeCss: readThemeCss(),
     themeDir: paths.themeDir,
     modCount: packManager.countMods(resolveGameDir()),
-    packVersion: await packManager.readManifestVersion(),
+    packVersion: await installedPackVersion(),
     optimizedJvmArgs: settingsStore.OPTIMIZED_JVM_ARGS,
   };
 });
@@ -307,6 +350,18 @@ ipcMain.handle("stats:get", () => {
 
 /* ------------------------------ Dossiers --------------------------------- */
 ipcMain.handle("app:version", () => app.getVersion());
+
+/* ------------------------------ Support ---------------------------------- */
+// Uploads the launcher log and the end of latest.log (secrets and the account
+// folder name masked). Never throws: the renderer shows ok/ref or the error.
+ipcMain.handle("log:upload", async (_e, code) => {
+  await remoteReady;
+  return logUpload.upload({
+    code: typeof code === "string" ? code : "",
+    version: app.getVersion(),
+    gameDir: resolveGameDir(),
+  });
+});
 ipcMain.handle("app:openLauncherDir", () => shell.openPath(paths.dataDir));
 ipcMain.handle("app:openInstanceDir", () => shell.openPath(resolveGameDir()));
 
@@ -379,20 +434,33 @@ ipcMain.handle("shell:openPath", (_e, p) => {
 /* ------------------------ Authentification ------------------------- */
 ipcMain.handle("auth:silent", async () => {
   const res = await auth.silent();
-  if (res) { currentToken = res.token; currentProfile = res.profile; }
+  if (res) {
+    currentToken = res.token;
+    currentProfile = res.profile;
+    telemetry.track("login_ok");
+  }
   return res ? res.profile : null;
 });
 
+// Returns {ok:true, profile} or {ok:false, error} (error codes survive IPC
+// only as plain objects).
 ipcMain.handle("auth:login", async () => {
-  const res = await auth.login((info) => {
-    // Copies the code, opens microsoft.com/link with it pre-filled, and shows the modal.
-    if (info && info.userCode) clipboard.writeText(info.userCode);
-    if (info && info.url) shell.openExternal(info.url);
-    send("device-code", info);
-  });
-  currentToken = res.token;
-  currentProfile = res.profile;
-  return res.profile;
+  try {
+    const res = await auth.login((info) => {
+      // Copies the code, opens microsoft.com/link with it pre-filled, and shows the modal.
+      if (info && info.userCode) clipboard.writeText(info.userCode);
+      if (info && info.url) shell.openExternal(info.url);
+      send("device-code", info);
+    });
+    currentToken = res.token;
+    currentProfile = res.profile;
+    telemetry.track("login_ok");
+    return { ok: true, profile: res.profile };
+  } catch (e) {
+    logUpload.record("Connexion échouée : " + ((e && e.message) || e));
+    telemetry.track("login_fail", "E-AUTH");
+    return { ok: false, error: describe("E-AUTH", (e && e.message) || String(e)) };
+  }
 });
 
 ipcMain.handle("auth:logout", () => {
@@ -406,17 +474,31 @@ ipcMain.handle("auth:logout", () => {
 
 // Relais d'événements du lancement : suit l'état du jeu + les statistiques.
 function gameEmit({ type, payload }) {
+  if (type === "track") {
+    telemetry.track(payload && payload.e, payload && payload.c);
+    return;
+  }
   if (type === "launched") {
     sessionStart = Date.now();
     if (currentProfile) stats.recordLaunch(currentProfile.uuid, currentProfile.name);
   } else if (type === "close") {
+    const ranMs = sessionStart ? Date.now() - sessionStart : 0;
     if (currentProfile && sessionStart) {
       let season;
       try { season = (configStore.load().seasons || {}).current; } catch {}
-      stats.recordSession(currentProfile.uuid, Date.now() - sessionStart, season);
+      stats.recordSession(currentProfile.uuid, ranMs, season);
     }
     sessionStart = 0;
     gameRunning = false;
+    send(type, payload);
+    const code = typeof payload === "number" ? payload : parseInt(payload, 10);
+    if (Number.isFinite(code) && code !== 0 && ranMs < CRASH_WINDOW_MS) {
+      telemetry.track("game_crash", "E-LAUNCH");
+      send("error", describe("E-LAUNCH", `code de sortie ${code}`));
+    } else {
+      telemetry.track("game_exit");
+    }
+    return;
   } else if (type === "error") {
     gameRunning = false;
   }
@@ -424,7 +506,11 @@ function gameEmit({ type, payload }) {
 }
 
 ipcMain.handle("game:launch", async (_e, options = {}) => {
-  if (!currentToken) throw new Error("Vous devez être connecté pour jouer.");
+  if (!currentToken) {
+    const info = describe("E-AUTH", "aucune session active");
+    send("error", info);
+    return { ok: false, error: info };
+  }
   // Une seule instance du modpack à la fois (les 2 boutons partagent ce verrou).
   if (gameRunning) {
     send("status", "Le jeu est déjà lancé.");
@@ -434,7 +520,10 @@ ipcMain.handle("game:launch", async (_e, options = {}) => {
 
   const config = configStore.load();
   try {
+    await remoteConfig.refresh(remoteBaseUrl(), true);
+    telemetry.track("sync_start");
     await launchGame(currentToken, config, gameEmit, options);
+    telemetry.track("launch");
     if (!settingsStore.load().keepLauncherOpen) {
       // Laisse le temps au jeu de démarrer avant de réduire le launcher.
       // Annulé automatiquement (cf. send) si un 'error'/'close' survient avant.
@@ -446,7 +535,36 @@ ipcMain.handle("game:launch", async (_e, options = {}) => {
     return { ok: true };
   } catch (e) {
     gameRunning = false;
-    send("error", e.message || String(e));
-    throw e;
+    const info = errorInfo(e, "E-LAUNCH");
+    telemetry.track(e && e.preflight ? "preflight_fail" : "sync_fail", info.code);
+    send("error", info);
+    return { ok: false, error: info };
+  }
+});
+
+// "Réparer": full hash check of the pack, Forge libraries and Java.
+// Returns {ok:true, report} or {ok:false, error}.
+ipcMain.handle("game:repair", async () => {
+  if (gameRunning) {
+    return { ok: false, busy: true };
+  }
+  gameRunning = true;
+  const config = configStore.load();
+  const emit = ({ type, payload }) => {
+    if (type === "track") return; // repair has its own event
+    send(type, payload);
+  };
+  try {
+    await remoteConfig.refresh(remoteBaseUrl(), true);
+    const report = await repairInstall(config, emit);
+    telemetry.track("repair");
+    return { ok: true, report };
+  } catch (e) {
+    const info = errorInfo(e, "E-LAUNCH");
+    telemetry.track("repair", info.code);
+    send("error", info);
+    return { ok: false, error: info };
+  } finally {
+    gameRunning = false;
   }
 });

@@ -47,6 +47,10 @@ contextBridge.exposeInMainWorld("api", {
 
   // Jeu
   launch: (options) => ipcRenderer.invoke("game:launch", options || {}),
+  repair: () => ipcRenderer.invoke("game:repair"),
+
+  // Support
+  uploadLog: (code) => ipcRenderer.invoke("log:upload", code || ""),
   onLaunchEvent: (cb) =>
     ipcRenderer.on("launch-event", (_e, data) => cb(data)),
 });

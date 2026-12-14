@@ -63,6 +63,11 @@ const DEFAULTS = {
   // Le serveur RE:CRAFT a-t-il déjà été pré-ajouté à la liste multijoueur ?
   defaultServerAdded: false,
 
+  // Anonymous usage statistics ("Statistiques anonymes"), on by default.
+  telemetry: true,
+  // One time notice explaining what the statistics contain.
+  telemetryNoticeShown: false,
+
   // Version du schéma (migrations)
   settingsVersion: SETTINGS_VERSION,
 };
