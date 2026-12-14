@@ -1,6 +1,6 @@
 # Recraft Launcher
 
-Launcher Minecraft **Java** customisable pour le serveur **Recraft** — lance un modpack **NeoForge 1.21.1**, connexion via compte **Microsoft**, modpack et mods gérés manuellement. (Forge 1.20.x reste géré pour les modpacks plus anciens.)
+Launcher Minecraft **Java** customisable pour le serveur **Recraft** — lance le modpack de la saison en cours sur **Forge 1.20.1** (Java 17), connexion via compte **Microsoft**, modpack synchronisé depuis le serveur de pack. (Le code NeoForge reste présent pour d'éventuelles saisons futures.)
 
 ---
 
@@ -29,7 +29,7 @@ Tout se passe dans le dossier **`pack/`** (la source de vérité) :
 ```
 pack/
   manifest.json              ← règles de synchro + VERSION du pack
-  forge/                     ← l'installateur du loader (NeoForge 1.21.1 ou Forge) (.jar)
+  forge/                     ← l'installateur du loader (Forge 1.20.1, ou NeoForge) (.jar)
   mods/                      ← déposez vos mods .jar ici
   config/  kubejs/  defaultconfigs/  resourcepacks/  shaderpacks/  scripts/
 ```
@@ -85,7 +85,7 @@ Principe : vous hébergez le dossier `pack/` sur un serveur web. À chaque lance
 
 > - `mods` (miroir) : ajout/suppression répercutés intégralement.
 > - `config`, `kubejs`, etc. : re-téléchargés uniquement quand `packVersion` change.
-> - Si le serveur est injoignable, le launcher utilise le pack local embarqué (le joueur peut toujours jouer).
+> - Si le serveur de pack est injoignable, le launcher ne lance le jeu hors ligne que si le pack installé est exactement la dernière version vue sur le serveur. Sinon il s'arrête avec le code `E-NET-PACK` et un bouton Réessayer. Il ne retombe jamais en silence sur un pack plus ancien.
 
 📖 **Guide détaillé pas à pas (VPS nginx + Azuriom + nettoyage du pack) :
 [HEBERGEMENT.md](HEBERGEMENT.md)**
@@ -116,8 +116,7 @@ Affiché en haut à droite. Il lit le nombre de joueurs depuis une **API JSON**
 
 ## ⚡ Connexion directe au serveur
 
-Si `server.address` est renseigné dans `config/launcher.json`, un bouton
-**« ⚡ Rejoindre le serveur »** apparaît : il lance le jeu **et** connecte
+Le bouton **« ⚡ Rejoindre le serveur »** utilise `joinHost` de la configuration distante (`play.recraft.fr` par défaut) et : il lance le jeu **et** connecte
 directement le joueur au serveur (via `--quickPlayMultiplayer`). Le bouton
 **JOUER** classique reste disponible pour aller au menu principal.
 
@@ -145,7 +144,7 @@ Disponibles dans l'onglet *Paramètres*, persistés dans
 - **RAM** min / max allouée à la JVM
 - **Résolution** + plein écran
 - **Arguments JVM** (avancé)
-- **Chemin Java** (vide = auto ; **NeoForge 1.21.1 nécessite Java 21+**, Forge 1.20.1 Java 17+)
+- **Chemin Java** (vide = géré par le launcher, la saison actuelle sur Forge 1.20.1 requiert Java 17)
 - **Dossier du jeu** personnalisé
 - Garder le launcher ouvert après le lancement
 
@@ -153,7 +152,7 @@ Disponibles dans l'onglet *Paramètres*, persistés dans
 
 ## 🔐 Connexion
 
-Authentification **Microsoft / Minecraft** officielle (via `msmc`). Le compte
+Authentification **Microsoft / Minecraft** officielle par code d'appareil (`src/backend/msauth.js`, client Minecraft de confiance, aucune app Azure à créer). Le compte
 est mémorisé (reconnexion automatique au démarrage). Aucun mot de passe n'est
 stocké, seulement un jeton de rafraîchissement chiffré par Microsoft.
 
@@ -177,5 +176,66 @@ launcher/
 > fenêtre et l'installateur.
 
 ## ❗ Prérequis joueur
-- **Java 21+** pour NeoForge 1.21.1 (téléchargé automatiquement si absent ; ou configuré dans Paramètres).
+- **Java 17** pour Forge 1.20.1 (téléchargé automatiquement si absent, ou configuré dans Paramètres).
 - Un compte **Minecraft Java** Microsoft valide.
+
+---
+
+## Support, errors and remote config
+
+### English
+
+**Error codes.** Every failure shown to a player carries a code, a cause, an action and a link to https://recraft.fr/launcher. The error box offers Retry, Repair and "Envoyer mon journal". Codes live in `src/backend/errors.js`.
+
+| Code | Meaning |
+|------|---------|
+| `E-NET-PACK` | Pack host unreachable or invalid manifest, and the installed pack is not the latest version |
+| `E-NET-CDN` | Mojang or Forge download servers unreachable |
+| `E-DISK` | Not enough free disk space (pack size plus margin) |
+| `E-RAM` | Not enough physical memory, or allocation too close to it |
+| `E-AV` | A file is locked or blocked, usually by an antivirus |
+| `E-JAVA` | Java could not be installed or started |
+| `E-AUTH` | Microsoft or Minecraft sign-in failed |
+| `E-LOADER` | Forge install or Forge libraries failed |
+| `E-HASH` | A downloaded file does not match its checksum |
+| `E-LAUNCH` | The game failed to start or crashed early |
+| `E-BAN` | The pack host refused the connection (HTTP 403 or 429) |
+
+**Pre-flight.** Before an install, update or repair the launcher checks free disk space (pack size plus `diskMarginGb`, or `defaultPackSizeGb` when the size is unknown), physical RAM against `minPhysicalRamGb` and the RAM setting, and reaches the pack host and the `cdnCheckUrls` within 5 seconds.
+
+**Repair.** Settings and the error box have a Repair button. It hashes every pack file, downloads missing or corrupt ones, checks Forge libraries and Java, then reports what it fixed.
+
+**Remote config.** `launcher-config.json` is fetched next to the pack manifest (`<remote.url>/launcher-config.json`) at start and before each launch, and cached in `%APPDATA%/RecraftLauncher/remote-config.json`. Missing keys or keys of the wrong type fall back to these defaults.
+
+| Key | Default |
+|-----|---------|
+| `telemetry` | `true` |
+| `telemetryUrl` | `https://pack.recraft.fr/t` |
+| `logUploadUrl` | `https://pack.recraft.fr/journal` |
+| `joinHost` | `play.recraft.fr` |
+| `servers` | `[{ "name": "Recraft", "address": "play.recraft.fr", "open": true }]` |
+| `minPhysicalRamGb` | `6` |
+| `diskMarginGb` | `1.5` |
+| `defaultPackSizeGb` | `3` |
+| `cdnCheckUrls` | Mojang version manifest and the Forge maven |
+
+The in-game server list (`servers.dat`) only holds the `open` servers of this list. Closed ones and old aliases are removed.
+
+**Anonymous telemetry.** Fire and forget GET with a 3 second timeout, `telemetryUrl?e=<event>&c=<code>&v=<launcher version>&os=<platform>&p=<season>&s=<random id per run>`. Events are `app_start`, `preflight_fail`, `login_ok`, `login_fail`, `sync_start`, `sync_ok`, `sync_fail`, `repair`, `launch`, `game_crash`, `game_exit`. No account name, uuid or address is sent. Players can turn it off in Settings ("Statistiques anonymes"), and `telemetry: false` turns it off for everyone.
+
+**Log upload.** "Envoyer mon journal" POSTs `text/plain; charset=utf-8` (512 KB max) to `logUploadUrl` with headers `X-Recraft-Code` (error code or `none`) and `X-Recraft-Version`. The body holds the launcher log of the session and the last 400 lines of `latest.log`, with tokens and the Windows home folder masked. The server answers `{"ref":"ABC123"}` (3 to 32 letters, digits or dashes) and the player gives that reference on Discord.
+
+### Français
+
+**Codes d'erreur.** Chaque échec affiché au joueur porte un code, une cause, une action et un lien vers https://recraft.fr/launcher. La fenêtre d'erreur propose Réessayer, Réparer et « Envoyer mon journal ». Les codes sont dans `src/backend/errors.js`, la liste est dans le tableau anglais ci-dessus.
+
+**Vérifications avant installation.** Avant une installation, une mise à jour ou une réparation, le launcher contrôle l'espace disque libre (taille du pack plus `diskMarginGb`, ou `defaultPackSizeGb` si la taille est inconnue), la RAM physique par rapport à `minPhysicalRamGb` et au réglage de RAM, et joint le serveur de pack et les `cdnCheckUrls` en moins de 5 secondes.
+
+**Réparer.** Les paramètres et la fenêtre d'erreur ont un bouton Réparer. Il vérifie l'empreinte de chaque fichier du pack, retélécharge ceux qui manquent ou sont abîmés, contrôle les librairies Forge et Java, puis indique ce qui a été corrigé.
+
+**Configuration distante.** `launcher-config.json` est lu à côté du manifeste du pack (`<remote.url>/launcher-config.json`) au démarrage et avant chaque lancement, puis gardé en cache dans `%APPDATA%/RecraftLauncher/remote-config.json`. Une clé absente ou d'un mauvais type reprend la valeur par défaut du tableau anglais. La liste des serveurs en jeu (`servers.dat`) ne contient que les serveurs `open`.
+
+**Statistiques anonymes.** Requête GET sans attente de réponse, délai de 3 secondes, au format décrit plus haut. Aucun pseudo, uuid ou adresse n'est envoyé. Le joueur peut les couper dans les paramètres, et `telemetry: false` les coupe pour tout le monde.
+
+**Envoi du journal.** « Envoyer mon journal » envoie en POST le journal du launcher et les 400 dernières lignes de `latest.log` (512 Ko au plus, jetons et dossier Windows masqués). Le serveur répond `{"ref":"ABC123"}` et le joueur donne cette référence sur le Discord.
+

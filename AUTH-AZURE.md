@@ -1,3 +1,7 @@
+> **Obsolete.** The launcher no longer needs an Azure app. Sign-in uses the Microsoft device code flow with the trusted Minecraft client id (`src/backend/msauth.js`). This page is kept for history only.
+>
+> **Obsolète.** Le launcher n'a plus besoin d'une app Azure. La connexion passe par le code d'appareil Microsoft avec le client Minecraft de confiance (`src/backend/msauth.js`). Cette page n'est gardée que pour l'historique.
+
 # Connexion Microsoft via le navigateur — créer ton app Azure
 
 Pour que le launcher fasse la connexion Microsoft **dans le navigateur** (au lieu

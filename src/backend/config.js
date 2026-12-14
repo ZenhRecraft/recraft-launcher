@@ -13,12 +13,10 @@ const FALLBACK = {
   appName: "Recraft Launcher",
   serverName: "Recraft",
   minecraft: {
-    version: "1.21.1",
-    loader: "neoforge",
-    neoforgeVersion: "21.1.248",
-    loaderVersionId: "neoforge-21.1.248",
-    neoforgeInstaller: "forge/neoforge-21.1.248-installer.jar",
-    javaMajor: 21,
+    version: "1.20.1",
+    loader: "forge",
+    forgeInstaller: "forge/forge-1.20.1-47.4.0-installer.jar",
+    javaMajor: 17,
   },
   theme: { colors: {}, background: "assets/background.png", logo: "assets/logo.png" },
   content: { slogan: "", news: [], links: [] },
@@ -30,9 +28,8 @@ const FALLBACK = {
   curseforge: { enabled: false },
   // Compteur de joueurs en ligne (via API JSON, pas de ping serveur).
   counter: { enabled: false, url: "", jsonPath: "online", refreshSeconds: 60 },
-  // Auth Microsoft : client_id d'une app Azure (avec redirect http://localhost)
-  // pour la connexion dans le navigateur. Vide = ancienne fenêtre intégrée.
-  auth: { clientId: "" },
+  // Microsoft sign-in needs no setting: msauth.js uses the device code flow
+  // with the trusted Minecraft client id.
 };
 
 function load() {

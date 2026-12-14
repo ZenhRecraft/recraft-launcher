@@ -312,6 +312,7 @@
     "address": "play.recraft.fr"
   },
 
+  "_comment_servers": "Not used for the in-game server list any more. servers.dat is built from the remote launcher-config.json (open servers only). Kept for the status pings and old builds.",
   "servers": [
     { "name": "Recraft", "address": "play.recraft.fr" }
   ],
@@ -350,11 +351,6 @@
     "url": "",
     "jsonPath": "online",
     "refreshSeconds": 60
-  },
-
-  "auth": {
-    "_comment": "Pour une connexion dans le navigateur (recommandé) : app Azure (compte perso) avec redirection http://localhost. Laisse vide pour l'ancienne fenêtre intégrée.",
-    "clientId": "00000000-0000-0000-0000-000000000000"
   },
 
   "remote": {
