@@ -12,18 +12,18 @@ Contenu :
 ÉTAPES
 1) Avoir lancé "npm run build-manifest" dans le launcher (pour un
    manifest.remote.json à jour), puis copier pack/ ici.
-2) SFTP : Hôte 203.0.113.10  Port 2226  (identifiants du panel), FileZilla/WinSCP.
+2) SFTP : Hôte <server-ip>  Port 2226  (identifiants du panel), FileZilla/WinSCP.
 3) Glisse-dépose index.js + package.json + pack/ à la racine (/home/container).
    (Astuce : zippe pack/ -> upload -> "Décompresser" depuis le panel = bien plus rapide.)
 4) Panel : fichier de démarrage index.js, commande "npm start", puis Démarre.
-5) Vérifie : http://203.0.113.10:7777/manifest.remote.json -> doit afficher du JSON.
+5) Vérifie : http://<server-ip>:7777/manifest.remote.json -> doit afficher du JSON.
 
 MISE À JOUR DU MODPACK  (le serveur régénère le manifeste TOUT SEUL)
 ------------------------------------------------------------------
 AJOUT / RETRAIT / MAJ DE MODS :
 1) Modifie le dossier pack/mods/ DIRECTEMENT sur l'instance (SFTP) :
    ajoute/supprime les .jar voulus.
-2) REDÉMARRE l'instance (ou ouvre http://203.0.113.10:7777/rebuild dans un
+2) REDÉMARRE l'instance (ou ouvre http://<server-ip>:7777/rebuild dans un
    navigateur). -> manifest.remote.json est régénéré automatiquement à partir
    des fichiers réellement présents.
 3) C'est tout : les joueurs reçoivent les nouveaux mods au prochain lancement
@@ -50,7 +50,7 @@ La clé API CurseForge reste UNIQUEMENT sur ce serveur (jamais dans le .exe).
 
 2) Redémarre l'instance. Au log tu dois voir :
        [cf] manifeste résolu : 377 mods (365 CDN, 12 fallback), modpack ...
-   Vérifie : http://203.0.113.10:7777/cf/manifest -> JSON avec "ok": true
+   Vérifie : http://<server-ip>:7777/cf/manifest -> JSON avec "ok": true
 
 3) Le serveur garde dans pack/mods/ les ~12 mods que CurseForge interdit de
    télécharger via l'API (le launcher les prend ici). Tu peux y laisser TOUS
@@ -59,7 +59,7 @@ La clé API CurseForge reste UNIQUEMENT sur ce serveur (jamais dans le .exe).
 COMMENT POUSSER UNE MAJ DU MODPACK (mode CurseForge) :
    Publie simplement ta nouvelle version du modpack sur CurseForge. Le serveur
    détecte la nouvelle version (toutes les quelques minutes, ou via
-   http://203.0.113.10:7777/cf/manifest?refresh ) et les joueurs l'ont au
+   http://<server-ip>:7777/cf/manifest?refresh ) et les joueurs l'ont au
    prochain lancement. Pense à garder les ~12 mods "fallback" à jour dans pack/mods/.
 
    -> Si tu préfères ne PAS utiliser CurseForge : mets "curseforge".enabled=false

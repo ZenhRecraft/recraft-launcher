@@ -178,7 +178,7 @@ Le pack est servi sur `http://localhost:8080`. Vérifie :
 
 L'adresse du serveur de modpack est stockée **obfusquée** dans
 `src/backend/endpoint.js` (pour ne pas l'exposer en clair dans l'`.exe`).
-Elle est déjà réglée sur `http://203.0.113.10:7777`.
+Elle est déjà réglée sur `http://<server-ip>:7777`.
 
 **Pour la changer** (ex. passage à un domaine + HTTPS), régénère la valeur :
 ```powershell

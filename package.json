@@ -3,8 +3,10 @@
   "version": "1.5.12",
   "description": "Launcher Minecraft customisable pour le serveur Recraft (Forge 1.20.1)",
   "main": "main.js",
-  "author": "Recraft",
-  "contributors": ["zenh"],
+  "author": "Recraft (zenh)",
+  "contributors": [
+    "zenh"
+  ],
   "license": "MIT",
   "scripts": {
     "start": "electron .",
