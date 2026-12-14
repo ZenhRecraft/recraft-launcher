@@ -15,8 +15,11 @@ const userMods = require("./userMods");
 const endpoint = require("./endpoint");
 const javaManager = require("./javaManager");
 const serverList = require("./serverList");
-const configStore = require("./config");
 const paths = require("./paths");
+const remoteConfig = require("./remoteConfig");
+const preflight = require("./preflight");
+const { redactSecrets } = require("./redact");
+const { LauncherError, classify, describe } = require("./errors");
 
 /** Numéro de version majeur d'un exécutable Java (0 si introuvable/illisible). */
 function javaMajorVersion(exe) {
@@ -141,81 +144,258 @@ function normProgress(p) {
   return p;
 }
 
-/**
- * Lancement de Minecraft Forge 1.20.1 via minecraft-launcher-core.
- *
- * @param {object} token    token Minecraft msmc (expose .mclc())
- * @param {object} config   config/launcher.json chargée
- * @param {(e:{type:string,payload:any})=>void} emit  callback d'événements UI
- * @param {object} [options] { directConnect:boolean }
- */
-async function launchGame(token, config, emit, options = {}) {
-  const settings = settingsStore.load();
-  const gameDir =
-    settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
+/** Game folder chosen in the settings, or the default instance folder. */
+function gameDirOf(settings) {
+  return settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
+}
 
-  // 0) Java : version majeure requise par le modpack (17 pour 1.20.1, 21 pour
-  //    1.21.1). On cherche un Java système compatible ; sinon on télécharge un
-  //    Java géré (une seule fois) pour ne dépendre d'aucune install côté joueur.
-  const mc = config.minecraft || {};
+function remoteUrlOf(config) {
+  const remoteCfg = config.remote || {};
+  return remoteCfg.url && remoteCfg.url.trim() ? remoteCfg.url.trim() : endpoint.remoteUrl();
+}
+
+/** Wraps any error into a LauncherError, keeping an existing code. */
+function asLauncherError(e, fallback) {
+  if (e instanceof LauncherError) return e;
+  return new LauncherError(classify(e, fallback), (e && e.message) || String(e));
+}
+
+/**
+ * Java of the exact major version the pack needs. A system Java is preferred,
+ * otherwise a managed Java is downloaded once.
+ * @param {boolean} [repair] probe the managed Java and reinstall it if broken
+ * @returns {Promise<{exe:string, fixed:boolean}>}
+ */
+async function prepareJava(mc, settings, emit, repair = false) {
   const javaMajor = requiredJavaMajor(mc);
   emit({ type: "status", payload: "Vérification de Java…" });
-  let javaExe = findSystemJava(javaMajor, settings.javaPath);
-  if (!javaExe) {
-    emit({ type: "log", payload: `Aucun Java ${javaMajor} système : utilisation du Java géré par le launcher.` });
-    javaExe = await javaManager.ensureJava(javaMajor, emit);
+  try {
+    const system = findSystemJava(javaMajor, settings.javaPath);
+    if (system) {
+      emit({ type: "log", payload: `Java ${javaMajor} : ${system}` });
+      return { exe: system, fixed: false };
+    }
+    if ((settings.javaPath || "").trim()) {
+      emit({ type: "log", payload: `Le Java choisi dans les paramètres n'est pas un Java ${javaMajor}, il est ignoré.` });
+    }
+    let fixed = false;
+    const managed = javaManager.existingManagedJava(javaMajor);
+    if (repair && managed && javaMajorVersion(probeExe(managed)) !== javaMajor) {
+      emit({ type: "log", payload: `Java géré ${javaMajor} défectueux, réinstallation.` });
+      await javaManager.reinstallJava(javaMajor, emit);
+      fixed = true;
+    }
+    if (!managed) {
+      emit({ type: "log", payload: `Aucun Java ${javaMajor} système : utilisation du Java géré par le launcher.` });
+    }
+    const exe = await javaManager.ensureJava(javaMajor, emit);
+    emit({ type: "log", payload: `Java ${javaMajor} : ${exe}` });
+    return { exe, fixed };
+  } catch (e) {
+    throw asLauncherError(e, "E-JAVA");
   }
-  emit({ type: "log", payload: `Java ${javaMajor} : ${javaExe}` });
+}
 
-  // 1) Synchronise le modpack.
-  //    CurseForge (proxy serveur) prioritaire -> serveur de pack -> local.
+/**
+ * Pre-flight run before an install or an update: disk space, memory and the
+ * Minecraft and Forge download hosts (only when the game itself is missing).
+ */
+async function runPreflight(gameDir, mc, settings, manifest, emit) {
+  const rc = remoteConfig.get();
+  emit({ type: "status", payload: "Vérifications avant installation…" });
+  preflight.checkDisk(gameDir, manifest ? remotePack.packBytes(manifest) : null, rc);
+  preflight.checkRam(settings, rc);
+  const mcVersion = mc.version || "1.20.1";
+  const clientJar = path.join(gameDir, "versions", mcVersion, mcVersion + ".jar");
+  const forgeProfile = path.join(gameDir, "forge", mcVersion, "version.json");
+  if (!fs.existsSync(clientJar) || (mc.loader === "forge" && !fs.existsSync(forgeProfile))) {
+    await preflight.checkCdn(rc.cdnCheckUrls);
+  }
+}
+
+/**
+ * Pack synchronisation. With a remote pack host configured there is no silent
+ * fallback: if the host cannot be reached, the installed pack is only started
+ * when it matches the last version the host announced.
+ * @returns {Promise<{packVersion:string|null, offline:boolean, downloaded:number, removed:number, checked:number}>}
+ */
+async function syncPack(gameDir, config, settings, emit, repair = false) {
+  const mc = config.minecraft || {};
   const remoteCfg = config.remote || {};
   const cfCfg = config.curseforge || {};
-  const remoteUrl =
-    remoteCfg.url && remoteCfg.url.trim() ? remoteCfg.url.trim() : endpoint.remoteUrl();
-  try {
-    const off = userMods.reconcileTarget(mc.version, mc.loader);
-    if (off.length) emit({ type: "log", payload: `Nouvelle version du jeu : ${off.length} mod(s) perso désactivé(s) (${off.join(", ")}).` });
-  } catch {}
+  const remoteUrl = remoteUrlOf(config);
   const userModNames = new Set(userMods.enabledFileNames());
 
-  let synced = false;
-
-  if (cfCfg.enabled && remoteUrl) {
+  if (!repair && cfCfg.enabled && remoteUrl) {
     const r = await curseforgePack.sync(gameDir, { baseUrl: remoteUrl, userModFileNames: userModNames }, emit);
     if (r.ok) {
-      synced = true;
       emit({
         type: "log",
         payload:
           `Modpack CurseForge synchronisé : ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)` +
           (r.fallback ? `, ${r.fallback} via serveur de pack` : ""),
       });
-    } else {
-      emit({ type: "log", payload: `CurseForge indisponible (${r.reason}) : bascule sur le serveur de pack.` });
+      return { packVersion: null, offline: false, downloaded: r.downloaded, removed: r.removed, checked: 0 };
     }
+    emit({ type: "log", payload: `CurseForge indisponible (${r.reason}), bascule sur le serveur de pack.` });
   }
 
-  if (!synced && remoteCfg.enabled && remoteUrl) {
-    const r = await remotePack.sync(gameDir, { url: remoteUrl, userModFileNames: userModNames }, emit);
-    if (r.ok) {
-      synced = true;
+  if (remoteCfg.enabled && remoteUrl) {
+    emit({ type: "status", payload: "Vérification des mises à jour…" });
+    let manifest;
+    try {
+      manifest = await remotePack.fetchManifest(remoteUrl);
+    } catch (e) {
+      const err = asLauncherError(e, "E-NET-PACK");
+      emit({ type: "log", payload: `Serveur de modpack injoignable (${err.detail || err.message}).` });
+      const off = await remotePack.offlineStatus(gameDir);
+      if (repair || !off.ok) {
+        if (off.installed && off.expected && off.installed !== off.expected) {
+          emit({ type: "log", payload: `Modpack installé v${off.installed}, version attendue v${off.expected}. Lancement refusé.` });
+        }
+        throw err;
+      }
+      emit({ type: "log", payload: `Lancement hors ligne avec le modpack v${off.installed}, identique à la dernière version publiée.` });
+      emit({ type: "track", payload: { e: "sync_fail", c: err.code } });
+      return { packVersion: off.installed, offline: true, downloaded: 0, removed: 0, checked: 0 };
+    }
+
+    const marker = await remotePack.readMarker(gameDir);
+    if (repair || marker.packVersion !== manifest.packVersion) {
+      try {
+        await runPreflight(gameDir, mc, settings, manifest, emit);
+      } catch (e) {
+        const err = asLauncherError(e, "E-NET-CDN");
+        err.preflight = true;
+        throw err;
+      }
+    }
+    try {
+      const r = await remotePack.sync(
+        gameDir,
+        { url: remoteUrl, manifest, repair, userModFileNames: userModNames },
+        emit
+      );
       emit({
         type: "log",
         payload: `Modpack v${r.packVersion} : ${r.downloaded} téléchargé(s), ${r.removed} supprimé(s)`,
       });
-    } else {
-      emit({ type: "log", payload: `Serveur de modpack injoignable (${r.reason}).` });
+      emit({ type: "track", payload: { e: "sync_ok" } });
+      return { packVersion: r.packVersion, offline: false, downloaded: r.downloaded, removed: r.removed, checked: r.checked };
+    } catch (e) {
+      throw asLauncherError(e, "E-NET-PACK");
     }
   }
 
-  if (!synced) {
-    emit({ type: "status", payload: "Préparation du modpack local…" });
-    const local = await packManager.sync(gameDir, emit);
-    emit({ type: "log", payload: `Modpack local v${local.packVersion}` });
-  }
+  // No pack host configured (development build): embedded pack only.
+  emit({ type: "status", payload: "Préparation du modpack local…" });
+  const local = await packManager.sync(gameDir, emit);
+  emit({ type: "log", payload: `Modpack local v${local.packVersion}` });
+  return { packVersion: local.packVersion, offline: false, downloaded: 0, removed: 0, checked: 0 };
+}
 
-  // 1ter) Fusionne les mods perso du joueur (jamais supprimés par la synchro).
+/**
+ * Forge profile and libraries. MCLC caches the Forge profile per Minecraft
+ * version and never checks it against the installer, and only checks that a
+ * library file exists, so a truncated or blocked download (antivirus, network
+ * cut) is never repaired and Forge fails with ClassNotFoundException.
+ * Invalid libraries are deleted (MCLC fetches them again) or, in repair mode,
+ * downloaded again right away.
+ * @returns {Promise<number>} number of libraries found corrupt or missing
+ */
+async function checkForgeFiles(gameDir, mc, forgeInstaller, emit, redownload = false) {
+  const wanted = (path.basename(forgeInstaller).match(/forge-([\d.]+-[\d.]+)-installer/) || [])[1];
+  const cached = path.join(gameDir, "forge", mc.version || "1.20.1", "version.json");
+  try {
+    const id = JSON.parse(fs.readFileSync(cached, "utf-8")).id || "";
+    if (wanted && !id.endsWith(wanted.split("-")[1])) {
+      fs.rmSync(cached, { force: true });
+      emit({ type: "log", payload: `Profil Forge ${id} obsolète, réinstallation de Forge ${wanted}.` });
+    }
+  } catch {
+    /* no cached profile yet */
+  }
+  let profile;
+  try {
+    profile = JSON.parse(fs.readFileSync(cached, "utf-8"));
+  } catch {
+    return 0; // no cached profile yet
+  }
+  let bad = 0;
+  for (const lib of profile.libraries || []) {
+    const a = lib.downloads && lib.downloads.artifact;
+    if (!a || !a.url || !a.path || !a.sha1) continue;
+    const file = path.join(gameDir, "libraries", a.path);
+    let ok = false;
+    let missing = false;
+    try {
+      const buf = fs.readFileSync(file);
+      ok = (!a.size || buf.length === a.size) &&
+        crypto.createHash("sha1").update(buf).digest("hex") === a.sha1;
+    } catch {
+      missing = true;
+    }
+    if (ok || (missing && !redownload)) continue; // missing: MCLC downloads it anyway
+    fs.rmSync(file, { force: true });
+    bad += 1;
+    if (!redownload) continue;
+    try {
+      const res = await fetch(a.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (crypto.createHash("sha1").update(buf).digest("hex") !== a.sha1) throw new Error("empreinte invalide");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, buf);
+    } catch (e) {
+      emit({ type: "log", payload: `Librairie ${a.path} non récupérée (${e.message}), elle sera retéléchargée au lancement.` });
+    }
+  }
+  if (bad) emit({ type: "log", payload: `${bad} librairie(s) Forge manquante(s) ou corrompue(s), nouveau téléchargement.` });
+  return bad;
+}
+
+/** Multiplayer list: open servers from the remote config, closed ones removed. */
+function writeServerList(gameDir, config, emit) {
+  try {
+    const { open, closed } = remoteConfig.serverLists();
+    const icon = open.length ? serverIconBase64(config) : "";
+    const aliases = [...(Array.isArray(config.serverAliases) ? config.serverAliases : []), ...closed];
+    const r = serverList.ensureServers(gameDir, open, { aliases, icon });
+    if (r.changed) {
+      emit({ type: "log", payload: `Serveurs multijoueur à jour : ${open.map((s) => s.address).join(", ") || "aucun"}` });
+    }
+  } catch (e) {
+    emit({ type: "log", payload: "Inscription des serveurs multijoueur ignorée : " + (e.message || e) });
+  }
+}
+
+/**
+ * Lancement de Minecraft Forge 1.20.1 via minecraft-launcher-core.
+ *
+ * @param {object} token    token Minecraft msmc (expose .mclc())
+ * @param {object} config   config/launcher.json chargée
+ * @param {(e:{type:string,payload:any})=>void} emit  callback d'événements UI
+ * @param {object} [options] { directConnect:boolean, serverAddress:string }
+ * @throws {LauncherError}
+ */
+async function launchGame(token, config, emit, options = {}) {
+  const settings = settingsStore.load();
+  const gameDir = gameDirOf(settings);
+  const mc = config.minecraft || {};
+
+  try {
+    const off = userMods.reconcileTarget(mc.version, mc.loader);
+    if (off.length) emit({ type: "log", payload: `Nouvelle version du jeu : ${off.length} mod(s) perso désactivé(s) (${off.join(", ")}).` });
+  } catch {}
+
+  // 1) Pack first: an unreachable host or a failed pre-flight stops here,
+  //    before anything (Java included) is downloaded.
+  await syncPack(gameDir, config, settings, emit);
+
+  // 2) Java of the exact major version the pack needs.
+  const javaExe = (await prepareJava(mc, settings, emit)).exe;
+
+  // 2bis) Player mods are merged in (never deleted by the sync).
   try {
     const n = await userMods.applyTo(gameDir);
     if (n) emit({ type: "log", payload: `${n} mod(s) perso ajouté(s).` });
@@ -223,101 +403,41 @@ async function launchGame(token, config, emit, options = {}) {
     emit({ type: "log", payload: "Mods perso ignorés : " + (e.message || e) });
   }
 
-  // 1bis) Pré-inscrit les serveurs RE:CRAFT à la liste multijoueur (en tête, dans
-  // l'ordre), sans écraser ceux du joueur. Idempotent -> rejoué à chaque lancement.
-  try {
-    const servers = configStore.serversOf(config);
-    if (servers.length) {
-      const icon = serverIconBase64(config);
-      const aliases = Array.isArray(config.serverAliases) ? config.serverAliases : [];
-      const r = serverList.ensureServers(gameDir, servers, { aliases, icon });
-      if (r.changed) {
-        emit({ type: "log", payload: `Serveurs multijoueur à jour : ${servers.map((s) => s.address).join(", ")}` });
-      }
-    }
-  } catch (e) {
-    emit({ type: "log", payload: "Inscription des serveurs multijoueur ignorée : " + (e.message || e) });
-  }
+  // 2ter) Recraft servers at the top of the multiplayer list.
+  writeServerList(gameDir, config, emit);
 
-  // 2) Prépare le loader : Forge (géré par MCLC) ou NeoForge (installé via son
-  //    installateur officiel, puis lancé en version custom).
+  // 3) Loader: Forge (handled by MCLC), NeoForge (official installer then a
+  //    custom version) or Fabric.
   let forgeInstaller = null;   // -> opts.forge (Forge uniquement)
   let neoforgeSetup = null;    // -> { versionId, minecraftJar, customArgs } (NeoForge)
   let fabricSetup = null;      // -> { versionId } (Fabric)
 
-  if (mc.loader === "fabric") {
-    fabricSetup = await fabric.prepare(
-      gameDir,
-      { mcVersion: mc.version || "1.20.1", loaderVersion: mc.fabricLoader },
-      emit
-    );
-  } else if (mc.loader === "neoforge") {
-    const installer = packManager.resolveForgeInstaller(mc.neoforgeInstaller, gameDir);
-    if (!installer) {
-      throw new Error(
-        "Installateur NeoForge introuvable. Si c'est la première installation, " +
-          "vérifie ta connexion et réessaie."
+  try {
+    if (mc.loader === "fabric") {
+      fabricSetup = await fabric.prepare(
+        gameDir,
+        { mcVersion: mc.version || "1.20.1", loaderVersion: mc.fabricLoader },
+        emit
       );
-    }
-    const versionId = mc.loaderVersionId || "neoforge-" + (mc.neoforgeVersion || "");
-    neoforgeSetup = await neoforge.prepare(
-      gameDir,
-      { installerPath: installer, javaExe, versionId, mcVersion: mc.version || "1.21.1" },
-      emit
-    );
-  } else if (mc.loader === "forge") {
-    forgeInstaller = packManager.resolveForgeInstaller(mc.forgeInstaller, gameDir);
-    if (!forgeInstaller) {
-      throw new Error(
-        "Installateur Forge introuvable. Si c'est la première installation, " +
-          "vérifie ta connexion : le serveur de modpack doit être joignable pour " +
-          "télécharger Forge et les mods. Réessaie."
+    } else if (mc.loader === "neoforge") {
+      const installer = packManager.resolveForgeInstaller(mc.neoforgeInstaller, gameDir);
+      if (!installer) throw new LauncherError("E-LOADER", "installateur NeoForge introuvable");
+      const versionId = mc.loaderVersionId || "neoforge-" + (mc.neoforgeVersion || "");
+      neoforgeSetup = await neoforge.prepare(
+        gameDir,
+        { installerPath: installer, javaExe, versionId, mcVersion: mc.version || "1.21.1" },
+        emit
       );
+    } else if (mc.loader === "forge") {
+      forgeInstaller = packManager.resolveForgeInstaller(mc.forgeInstaller, gameDir);
+      if (!forgeInstaller) throw new LauncherError("E-LOADER", "installateur Forge introuvable");
+      await checkForgeFiles(gameDir, mc, forgeInstaller, emit);
     }
-    // MCLC caches the Forge profile per Minecraft version and never checks it
-    // against the installer, so a season switch would keep the old Forge build.
-    const wanted = (path.basename(forgeInstaller).match(/forge-([\d.]+-[\d.]+)-installer/) || [])[1];
-    const cached = path.join(gameDir, "forge", mc.version || "1.20.1", "version.json");
-    try {
-      const id = JSON.parse(fs.readFileSync(cached, "utf-8")).id || "";
-      if (wanted && !id.endsWith(wanted.split("-")[1])) {
-        fs.rmSync(cached, { force: true });
-        emit({ type: "log", payload: `Profil Forge ${id} obsolète, réinstallation de Forge ${wanted}.` });
-      }
-    } catch {
-      /* no cached profile yet */
-    }
-    // MCLC only checks that a library file exists, so a truncated or blocked
-    // download (antivirus, network cut) is never repaired and Forge fails with
-    // ClassNotFoundException. Invalid downloadable libraries are deleted here so
-    // MCLC fetches them again.
-    try {
-      const profile = JSON.parse(fs.readFileSync(cached, "utf-8"));
-      let bad = 0;
-      for (const lib of profile.libraries || []) {
-        const a = lib.downloads && lib.downloads.artifact;
-        if (!a || !a.url || !a.path || !a.sha1) continue;
-        const file = path.join(gameDir, "libraries", a.path);
-        let ok = false;
-        try {
-          const buf = fs.readFileSync(file);
-          ok = (!a.size || buf.length === a.size) &&
-            crypto.createHash("sha1").update(buf).digest("hex") === a.sha1;
-        } catch {
-          continue; // missing: MCLC downloads it anyway
-        }
-        if (!ok) {
-          fs.rmSync(file, { force: true });
-          bad += 1;
-        }
-      }
-      if (bad) emit({ type: "log", payload: `${bad} librairie(s) Forge corrompue(s), nouveau téléchargement.` });
-    } catch {
-      /* no cached profile yet */
-    }
+  } catch (e) {
+    throw asLauncherError(e, "E-LOADER");
   }
 
-  // 3) Clamp mémoire : ramMin ne doit jamais dépasser ramMax (sinon la JVM refuse).
+  // 4) Clamp mémoire : ramMin ne doit jamais dépasser ramMax (sinon la JVM refuse).
   const ramMax = Math.max(512, settings.ramMaxMb | 0);
   const ramMin = Math.min(Math.max(512, settings.ramMinMb | 0), ramMax);
 
@@ -354,30 +474,21 @@ async function launchGame(token, config, emit, options = {}) {
   const allCustomArgs = [...loaderCustomArgs, ...jvmArgs];
   if (allCustomArgs.length) opts.customArgs = allCustomArgs;
 
-  // Connexion directe au serveur choisi (Minecraft 1.20+ : --quickPlayMultiplayer).
-  // options.serverAddress = serveur sélectionné ; sinon 1er serveur si directConnect.
-  const servers = configStore.serversOf(config);
+  // Direct connect (Minecraft 1.20+ --quickPlayMultiplayer): the chosen server,
+  // otherwise the join host from the remote config.
   const directAddr = options.serverAddress
     ? String(options.serverAddress).trim()
-    : options.directConnect && servers[0]
-    ? servers[0].address
+    : options.directConnect
+    ? remoteConfig.joinHost()
     : "";
   if (directAddr) {
     opts.customLaunchArgs = ["--quickPlayMultiplayer", directAddr];
     emit({ type: "log", payload: `Connexion directe au serveur : ${directAddr}` });
   }
 
-  // 4) Lance et relaie les événements.
+  // 5) Lance et relaie les événements.
   const launcher = new Client();
   let lastDebug = "";
-
-  // Masque les secrets (jeton d'accès Minecraft, session) qui apparaissent dans
-  // la ligne de commande émise par MCLC : un joueur qui copie/screenshote ses
-  // logs pour du support ne doit jamais exposer son jeton de session.
-  const redactSecrets = (s) =>
-    String(s)
-      .replace(/(--accessToken|--session|--clientId|--xuid|--uuid)\s+\S+/gi, "$1 ***")
-      .replace(/(access_?token|session_?token)["'=:\s]+[A-Za-z0-9._-]{12,}/gi, "$1 ***");
 
   launcher.on("debug", (m) => {
     const s = redactSecrets(m);
@@ -398,16 +509,14 @@ async function launchGame(token, config, emit, options = {}) {
   // (en n'émettant la vraie cause qu'en 'debug' -> capturée dans lastDebug).
   const child = await launcher.launch(opts);
   if (!child) {
-    throw new Error(
-      "Échec du démarrage du jeu" +
-        (lastDebug ? ". Détail : " + lastDebug : ". Consulte les logs ci-dessous.")
-    );
+    const net = /fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(lastDebug);
+    throw new LauncherError(net ? "E-NET-CDN" : classify(lastDebug, "E-LOADER"), lastDebug || "échec de MCLC");
   }
 
   // Échec de spawn tardif (binaire Java injoignable) -> remonté au renderer.
   if (typeof child.on === "function") {
     child.on("error", (e) =>
-      emit({ type: "error", payload: "Échec du processus Java : " + (e && e.message ? e.message : e) })
+      emit({ type: "error", payload: describe("E-JAVA", e && e.message ? e.message : String(e)) })
     );
   }
 
@@ -415,4 +524,40 @@ async function launchGame(token, config, emit, options = {}) {
   return launcher;
 }
 
-module.exports = { launchGame };
+/**
+ * Repair: re-verifies every managed pack file against the manifest hashes,
+ * downloads missing or corrupt ones, re-checks Forge libraries and Java.
+ * Needs the pack host.
+ * @returns {Promise<{javaFixed:boolean, checked:number, downloaded:number, removed:number, libsFixed:number}>}
+ * @throws {LauncherError}
+ */
+async function repairInstall(config, emit) {
+  const settings = settingsStore.load();
+  const gameDir = gameDirOf(settings);
+  const mc = config.minecraft || {};
+
+  const pack = await syncPack(gameDir, config, settings, emit, true);
+  const java = await prepareJava(mc, settings, emit, true);
+
+  let libsFixed = 0;
+  if (mc.loader === "forge") {
+    emit({ type: "status", payload: "Vérification des librairies Forge…" });
+    const installer = packManager.resolveForgeInstaller(mc.forgeInstaller, gameDir);
+    if (!installer) throw new LauncherError("E-LOADER", "installateur Forge introuvable");
+    try {
+      libsFixed = await checkForgeFiles(gameDir, mc, installer, emit, true);
+    } catch (e) {
+      throw asLauncherError(e, "E-LOADER");
+    }
+  }
+  writeServerList(gameDir, config, emit);
+  return {
+    javaFixed: java.fixed,
+    checked: pack.checked,
+    downloaded: pack.downloaded,
+    removed: pack.removed,
+    libsFixed,
+  };
+}
+
+module.exports = { launchGame, repairInstall, gameDirOf };

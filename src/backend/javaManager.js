@@ -96,4 +96,9 @@ async function ensureJava(major, emit) {
   return downloadJava(major, emit);
 }
 
-module.exports = { ensureJava, existingManagedJava };
+/** Deletes and downloads the managed Java again (repair). */
+async function reinstallJava(major, emit) {
+  return downloadJava(major, emit);
+}
+
+module.exports = { ensureJava, existingManagedJava, reinstallJava };
