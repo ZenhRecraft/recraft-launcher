@@ -4,6 +4,8 @@ const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
+const paths = require("./paths");
+const { LauncherError, isBanStatus } = require("./errors");
 
 /**
  * Mise à jour du modpack depuis le serveur web.
@@ -61,36 +63,159 @@ async function listLocalFiles(dir, base, out) {
   return out;
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
-  return res.json();
+const MANIFEST = "manifest.remote.json";
+const STATE_FILE = "sync-state.json";
+const HEADERS_TIMEOUT_MS = 5000;
+
+/** Error tagged with a failure kind used to pick the player facing code. */
+function tagged(kind, message) {
+  const e = new Error(message);
+  e.kind = kind;
+  return e;
+}
+
+/** Maps a fetch status to a failure kind (403/429 from our host means a ban). */
+function httpKind(status) {
+  return isBanStatus(status) ? "ban" : "http";
+}
+
+/** Error codes from fs that mean another process (antivirus) grabbed the file. */
+function isBlockedFsError(e) {
+  return !!e && ["EPERM", "EBUSY", "EACCES", "ENOENT"].includes(e.code);
+}
+
+/**
+ * Downloads the remote manifest. The pack host must send headers within 5 s.
+ * @throws {LauncherError} E-NET-PACK or E-BAN
+ */
+async function fetchManifest(base) {
+  const url = joinUrl(base, MANIFEST);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), HEADERS_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+  } catch (e) {
+    throw new LauncherError("E-NET-PACK", e && e.name === "AbortError" ? "délai dépassé" : String((e && e.cause && e.cause.code) || (e && e.message) || e));
+  } finally {
+    clearTimeout(timer);
+  }
+  if (isBanStatus(res.status)) throw new LauncherError("E-BAN", `HTTP ${res.status}`);
+  if (!res.ok) throw new LauncherError("E-NET-PACK", `HTTP ${res.status}`);
+  let manifest;
+  try {
+    manifest = await res.json();
+  } catch {
+    throw new LauncherError("E-NET-PACK", "manifeste illisible");
+  }
+  if (!manifest || !Array.isArray(manifest.files)) throw new LauncherError("E-NET-PACK", "manifeste invalide");
+  return manifest;
+}
+
+/** Total size in bytes of the files listed in a manifest (null if unknown). */
+function packBytes(manifest) {
+  let total = 0;
+  for (const f of (manifest && manifest.files) || []) total += Number(f && f.size) || 0;
+  return total > 0 ? total : null;
+}
+
+function statePath() {
+  return path.join(paths.dataDir, STATE_FILE);
+}
+
+/** Last pack version announced by the pack host, kept across runs. */
+function readState() {
+  try {
+    return JSON.parse(fs.readFileSync(statePath(), "utf-8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeState(patch) {
+  try {
+    fs.mkdirSync(paths.dataDir, { recursive: true });
+    fs.writeFileSync(statePath(), JSON.stringify({ ...readState(), ...patch }, null, 2), "utf-8");
+  } catch {
+    /* state is best effort */
+  }
+}
+
+/**
+ * Whether the installed pack may be started without the pack host: only when
+ * it matches the last version the host announced. A first install, a local
+ * embedded pack or an install older than a known update is refused.
+ * @returns {{ok:boolean, installed:string|null, expected:string|null}}
+ */
+async function offlineStatus(gameDir) {
+  const marker = await readMarker(gameDir);
+  const state = readState();
+  const installed = marker.packVersion || null;
+  const expected = state.lastRemoteVersion || installed;
+  return { ok: !!installed && installed === expected, installed, expected };
 }
 
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// Télécharge avec réessais (gère les coupures réseau transitoires).
-async function downloadTo(url, dest, attempts = 3) {
+/**
+ * Downloads with retries and checks the received file. A hash mismatch is
+ * retried like a network cut. Throws a tagged error (kind: net, http, ban,
+ * hash, av) after the last attempt.
+ */
+async function downloadTo(url, dest, sha1, attempts = 3) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      let res;
+      try {
+        res = await fetch(url);
+      } catch (e) {
+        throw tagged("net", String((e && e.message) || e));
+      }
+      if (!res.ok) throw tagged(httpKind(res.status), `HTTP ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
-      await fsp.mkdir(path.dirname(dest), { recursive: true });
-      // Windows refuses to overwrite a hidden file in place (EPERM), so the
-      // old file is removed first.
-      await fsp.rm(dest, { force: true });
-      await fsp.writeFile(dest, buf);
+      try {
+        await fsp.mkdir(path.dirname(dest), { recursive: true });
+        // Windows refuses to overwrite a hidden file in place (EPERM), so the
+        // old file is removed first.
+        await fsp.rm(dest, { force: true });
+        await fsp.writeFile(dest, buf);
+      } catch (e) {
+        if (e && e.code === "ENOSPC") throw tagged("disk", e.message);
+        throw tagged(isBlockedFsError(e) ? "av" : "io", e.message);
+      }
+      if (sha1) {
+        let got;
+        try {
+          got = await sha1Stream(dest);
+        } catch (e) {
+          // The file vanished or got locked right after being written.
+          throw tagged(isBlockedFsError(e) ? "av" : "io", e.message);
+        }
+        if (got !== sha1) throw tagged("hash", "empreinte invalide");
+      }
       return;
     } catch (e) {
       lastErr = e;
+      if (e.kind === "ban" || e.kind === "disk") break;
       if (i < attempts - 1) await delay(400 * (i + 1));
     }
   }
   throw lastErr;
+}
+
+/** Picks the error code for a set of failed downloads. */
+function failureError(failed) {
+  const kinds = new Set(failed.map((f) => f.kind));
+  const sample = failed.slice(0, 3).map((f) => f.path).join(", ");
+  const detail = `${failed.length} fichier(s), ex ${sample}`;
+  if (kinds.has("disk")) return new LauncherError("E-DISK", detail);
+  if (kinds.has("ban")) return new LauncherError("E-BAN", detail);
+  if (kinds.has("av")) return new LauncherError("E-AV", detail);
+  if (kinds.has("hash")) return new LauncherError("E-HASH", detail);
+  return new LauncherError("E-NET-PACK", detail);
 }
 
 async function readMarker(gameDir) {
@@ -122,18 +247,22 @@ async function runPool(items, concurrency, worker) {
 }
 
 /**
- * @returns {Promise<{ok:boolean, packVersion?:string, downloaded?:number, removed?:number, reason?:string}>}
+ * Brings the game folder in line with the remote manifest.
+ *
+ * @param {string} gameDir
+ * @param {{url:string, manifest?:object, repair?:boolean, userModFileNames?:Set<string>}} remoteCfg
+ *   manifest: already fetched manifest (otherwise fetched here).
+ *   repair: hash every managed file, not only new or resized ones.
+ * @returns {Promise<{ok:true, packVersion:string, downloaded:number, removed:number, checked:number}>}
+ * @throws {LauncherError} E-NET-PACK, E-BAN, E-AV, E-HASH or E-DISK
  */
 async function sync(gameDir, remoteCfg, emit) {
   const base = remoteCfg.url;
-  emit({ type: "status", payload: "Vérification des mises à jour…" });
+  const repair = !!remoteCfg.repair;
+  emit({ type: "status", payload: repair ? "Vérification complète des fichiers…" : "Vérification des mises à jour…" });
 
-  let manifest;
-  try {
-    manifest = await fetchJson(joinUrl(base, "manifest.remote.json"));
-  } catch (e) {
-    return { ok: false, reason: e.message };
-  }
+  const manifest = remoteCfg.manifest || (await fetchManifest(base));
+  writeState({ lastRemoteVersion: manifest.packVersion || null, seenAt: new Date().toISOString() });
 
   const marker = await readMarker(gameDir);
   const isUpdate = marker.packVersion !== manifest.packVersion;
@@ -197,16 +326,30 @@ async function sync(gameDir, remoteCfg, emit) {
     }
   }
 
+  // Repair mode also restores missing copyOnUpdate files (never overwrites
+  // existing ones, which the player may have tuned).
+  if (repair && !isUpdate) {
+    for (const f of files) {
+      if (targets.includes(f) || !inDirs(f.path, copyOnUpdate) || isFirstInstall(f)) continue;
+      if (!fs.existsSync(path.join(gameDir, f.path))) targets.push(f);
+    }
+  }
+
   // À télécharger : fichier absent OU taille différente (pas de re-hash global).
   const toDownload = [];
+  let checked = 0;
   for (const f of targets) {
     const dest = path.join(gameDir, f.path);
     let stat = null;
     try {
       stat = await fsp.stat(dest);
     } catch {}
+    checked += 1;
+    if (repair && checked % 25 === 0) {
+      emit({ type: "progress", payload: { type: "verify", task: checked, total: targets.length } });
+    }
     if (!stat || stat.size !== f.size) toDownload.push(f);
-    else if (f.sha1 && (isUpdate || isAlways(f) || (applyFirstInstall && isFirstInstall(f)))) {
+    else if (f.sha1 && (repair || isUpdate || isAlways(f) || (applyFirstInstall && isFirstInstall(f)))) {
       // On a new pack version, house jars are often replaced under the same
       // name, so a matching size is not enough: verify the content too.
       if ((await sha1Stream(dest)) !== f.sha1) toDownload.push(f);
@@ -222,26 +365,19 @@ async function sync(gameDir, remoteCfg, emit) {
   await runPool(toDownload, CONCURRENCY, async (f) => {
     const dest = path.join(gameDir, f.path);
     try {
-      await downloadTo(joinUrl(base, f.path), dest);
-      if (f.sha1) {
-        const got = await sha1Stream(dest);
-        if (got !== f.sha1) throw new Error("intégrité");
-      }
-    } catch {
-      failed.push(f.path);
+      await downloadTo(joinUrl(base, f.path), dest, f.sha1);
+    } catch (e) {
+      failed.push({ path: f.path, kind: (e && e.kind) || "net" });
       return;
     }
     done += 1;
     emit({ type: "progress", payload: { type: "modpack", task: done, total } });
   });
 
-  // Échec persistant après réessais : le pack hébergé est incomplet/injoignable.
+  // Persistent failure after retries: one error code for the whole batch.
   if (failed.length) {
-    const sample = failed.slice(0, 4).join(", ");
-    throw new Error(
-      `Pack incomplet sur le serveur : ${failed.length} fichier(s) introuvable(s) ` +
-        `(ex : ${sample}). Ré-uploade le dossier pack/ COMPLET sur le serveur, puis réessaie.`
-    );
+    emit({ type: "log", payload: "Fichiers en échec : " + failed.map((f) => `${f.path} (${f.kind})`).join(", ") });
+    throw failureError(failed);
   }
 
   // Suppression dans les dossiers miroir des fichiers absents du manifeste :
@@ -264,7 +400,7 @@ async function sync(gameDir, remoteCfg, emit) {
   }
 
   await writeMarker(gameDir, manifest.packVersion, applyFirstInstall ? firstInstallTag : marker.firstInstallTag || null);
-  return { ok: true, packVersion: manifest.packVersion, downloaded: total, removed };
+  return { ok: true, packVersion: manifest.packVersion, downloaded: total, removed, checked };
 }
 
-module.exports = { sync };
+module.exports = { sync, fetchManifest, packBytes, offlineStatus, readMarker };
