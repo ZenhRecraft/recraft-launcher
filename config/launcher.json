@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.13",
+  "version": "1.5.14",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,15 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.14",
+      "date": "20 décembre 2026",
+      "changes": [
+        "Bouton Changer de modpack sur l'accueil, pour passer de la Saison 12 à la Saison 13 et inversement",
+        "Chaque saison garde son propre dossier, ses mods perso et sa version de Java, rien n'est retéléchargé en changeant",
+        "La Saison 13 (FTB StoneBlock 4) peut être installée à l'avance"
+      ]
+    },
     {
       "version": "1.5.13",
       "date": "14 décembre 2026",

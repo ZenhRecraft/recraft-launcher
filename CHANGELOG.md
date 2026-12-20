@@ -2,7 +2,7 @@
 
 ## English
 
-### Unreleased
+### 1.5.14 (2026-12-20)
 
 #### Added
 - Seasons side by side. Each season keeps its own game folder, mods, Minecraft version, loader and Java, so switching never re-downloads the other season.
@@ -17,7 +17,7 @@
 
 ## Français
 
-### Non publié
+### 1.5.14 (2026-12-20)
 
 #### Ajouté
 - Saisons côte à côte. Chaque saison garde son dossier de jeu, ses mods, sa version de Minecraft, son loader et son Java, donc changer de saison ne retélécharge pas l'autre.
