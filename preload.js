@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld("api", {
   authLogin: () => ipcRenderer.invoke("auth:login"),
   authLogout: () => ipcRenderer.invoke("auth:logout"),
 
+  // Season packs (one folder per season, both stay installed)
+  listSeasons: () => ipcRenderer.invoke("seasons:list"),
+  selectSeason: (id) => ipcRenderer.invoke("season:select", id),
+
   // Jeu
   launch: (options) => ipcRenderer.invoke("game:launch", options || {}),
   repair: () => ipcRenderer.invoke("game:repair"),

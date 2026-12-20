@@ -9,6 +9,7 @@ const settingsStore = require("./src/backend/settings");
 const configStore = require("./src/backend/config");
 const auth = require("./src/backend/auth");
 const { launchGame, repairInstall } = require("./src/backend/launch");
+const seasons = require("./src/backend/seasons");
 const packManager = require("./src/backend/packManager");
 const serverStatus = require("./src/backend/serverStatus");
 const newsStore = require("./src/backend/news");
@@ -43,6 +44,8 @@ if (!gotLock) {
 // État de lancement du jeu : interdit de lancer deux fois le modpack.
 let gameRunning = false;
 let sessionStart = 0;
+// Season of the running game, for the per season play time.
+let sessionSeason = "";
 // Dernier état connu de la mise à jour (rejoué quand le renderer est prêt).
 let lastUpdateState = null;
 
@@ -198,14 +201,16 @@ function send(type, payload) {
 let remoteReady = Promise.resolve();
 app.whenReady().then(() => {
   remoteReady = remoteConfig.refresh(remoteBaseUrl()).catch(() => {});
-  let season = "";
-  try { season = (configStore.load().seasons || {}).current || ""; } catch {}
   telemetry.init({
     version: app.getVersion(),
-    pack: season,
+    pack: activeSeasonNumber(),
     enabled: () => settingsStore.load().telemetry !== false,
   });
-  remoteReady.then(() => telemetry.track("app_start"));
+  // The remote default season is only known once the remote config is in.
+  remoteReady.then(() => {
+    telemetry.init({ pack: activeSeasonNumber() });
+    telemetry.track("app_start");
+  });
   createWindow();
 });
 
@@ -223,19 +228,73 @@ ipcMain.handle("win:close", () => mainWindow && mainWindow.close());
 
 /* --------------------------- Config / thème ------------------------ */
 
-// Résout le dossier de jeu effectif (réglage utilisateur ou défaut).
+/** Active season catalog entry (null without a season catalog). */
+function activeSeason() {
+  return seasons.active(configStore.load(), settingsStore.load());
+}
+
+/** Number of the active season, else the season shown as current. */
+function activeSeasonNumber() {
+  try {
+    const e = activeSeason();
+    if (e) return e.n;
+    return (configStore.load().seasons || {}).current || "";
+  } catch {
+    return "";
+  }
+}
+
+// Game folder of the active season (each season has its own folder).
 function resolveGameDir() {
-  const s = settingsStore.load();
-  return s.gameDir && s.gameDir.trim() ? s.gameDir : paths.defaultGameDir;
+  return seasons.gameDirOf(activeSeason(), settingsStore.load());
+}
+
+// Personal mods folder of the active season.
+function resolveUserModsDir() {
+  return seasons.userModsDirOf(activeSeason());
 }
 
 // Config exposée au renderer : on retire les champs sensibles (endpoint distant).
-// The multiplayer list and the join host come from the remote config.
-function rendererConfig(config) {
-  const { remote, auth, ...safe } = config;
-  safe.servers = remoteConfig.serverLists().open;
-  safe.joinHost = remoteConfig.joinHost();
+// The minecraft block, slogan, multiplayer list and join host are the active
+// season's. `activeSeason` tells the renderer which pack is installed.
+function rendererConfig(rawConfig) {
+  const { config, entry } = seasons.effectiveConfig(rawConfig, settingsStore.load());
+  const { remote, auth, seasonPacks, ...safe } = config;
+  safe.servers = seasons.serverListsOf(entry).open;
+  safe.joinHost = seasons.joinHostOf(entry);
+  safe.activeSeason = entry
+    ? { id: entry.id, n: entry.n, name: entry.name || "", loader: seasons.loaderLabel(entry.minecraft) }
+    : null;
   return safe;
+}
+
+/** Seasons the player can pick, newest first, with their install state. */
+async function seasonChoices() {
+  const config = configStore.load();
+  const settings = settingsStore.load();
+  const list = seasons.catalog(config);
+  const active = seasons.active(config, settings);
+  const def = seasons.defaultId(config, list);
+  const out = [];
+  for (const e of list) {
+    let installed = null;
+    try {
+      const m = await remotePack.readMarker(seasons.gameDirOf(e, settings));
+      installed = (m && m.packVersion) || null;
+    } catch {}
+    out.push({
+      id: e.id,
+      n: e.n,
+      name: e.name || "",
+      style: e.style || "",
+      mc: e.minecraft.version,
+      loader: seasons.loaderLabel(e.minecraft),
+      installed,
+      active: !!active && active.id === e.id,
+      isDefault: e.id === def,
+    });
+  }
+  return out;
 }
 
 /** Version of the installed pack (remote marker), else the embedded one. */
@@ -244,6 +303,9 @@ async function installedPackVersion() {
     const m = await remotePack.readMarker(resolveGameDir());
     if (m && m.packVersion) return m.packVersion;
   } catch {}
+  // A season pack not installed yet has no version (the embedded manifest is
+  // the historic single pack).
+  if (activeSeason()) return null;
   return packManager.readManifestVersion();
 }
 
@@ -255,8 +317,7 @@ function readThemeCss() {
   }
 }
 
-ipcMain.handle("config:get", async () => {
-  await remoteReady;
+async function configPayload() {
   const config = configStore.load();
   return {
     config: rendererConfig(config),
@@ -266,6 +327,29 @@ ipcMain.handle("config:get", async () => {
     packVersion: await installedPackVersion(),
     optimizedJvmArgs: settingsStore.OPTIMIZED_JVM_ARGS,
   };
+}
+
+ipcMain.handle("config:get", async () => {
+  await remoteReady;
+  return configPayload();
+});
+
+/* ------------------------------ Seasons ------------------------------ */
+ipcMain.handle("seasons:list", async () => {
+  await remoteReady;
+  return seasonChoices();
+});
+
+// Picks the season pack to play. Refused while the game runs or installs.
+// Returns {ok:true, payload, seasons} with the new renderer config.
+ipcMain.handle("season:select", async (_e, id) => {
+  await remoteReady;
+  if (gameRunning) return { ok: false, busy: true };
+  const list = seasons.catalog(configStore.load());
+  if (typeof id !== "string" || !list.some((e) => e.id === id)) return { ok: false };
+  settingsStore.save({ season: id });
+  telemetry.init({ pack: activeSeasonNumber() });
+  return { ok: true, payload: await configPayload(), seasons: await seasonChoices() };
 });
 
 // Recharge le thème ET le branding (config/launcher.json) à chaud.
@@ -300,7 +384,7 @@ ipcMain.handle("counter:get", async () => {
 // Statut des serveurs Minecraft (joueurs en ligne) via Server List Ping.
 // Renvoie le total (somme) + le détail par serveur, pour l'affichage + le survol.
 ipcMain.handle("server:status", async () => {
-  const config = configStore.load();
+  const config = seasons.effectiveConfig(configStore.load(), settingsStore.load()).config;
   // Compteur : on pingue statusServers (s1/s2) si défini, sinon la liste des serveurs.
   const servers = (Array.isArray(config.statusServers) && config.statusServers.length)
     ? config.statusServers.filter((s) => s && s.address)
@@ -366,21 +450,31 @@ ipcMain.handle("app:openLauncherDir", () => shell.openPath(paths.dataDir));
 ipcMain.handle("app:openInstanceDir", () => shell.openPath(resolveGameDir()));
 
 /* --------------------------- Mods perso (usermods) ----------------------- */
-ipcMain.handle("usermods:list", () => userMods.list());
+ipcMain.handle("usermods:list", () => userMods.list(resolveUserModsDir()));
 ipcMain.handle("usermods:add", async () => {
   const r = await dialog.showOpenDialog(mainWindow, {
     properties: ["openFile", "multiSelections"],
     filters: [{ name: "Mods Java", extensions: ["jar"] }],
   });
-  if (!r.canceled) for (const p of r.filePaths) { try { userMods.add(p); } catch {} }
-  return userMods.list();
+  const dir = resolveUserModsDir();
+  if (!r.canceled) for (const p of r.filePaths) { try { userMods.add(p, dir); } catch {} }
+  return userMods.list(dir);
 });
-ipcMain.handle("usermods:remove", (_e, name) => { userMods.remove(name); return userMods.list(); });
+ipcMain.handle("usermods:remove", (_e, name) => {
+  const dir = resolveUserModsDir();
+  userMods.remove(name, dir);
+  return userMods.list(dir);
+});
 ipcMain.handle("usermods:toggle", (_e, payload) => {
-  userMods.setEnabled(payload.name, payload.enabled);
-  return userMods.list();
+  const dir = resolveUserModsDir();
+  userMods.setEnabled(payload.name, payload.enabled, dir);
+  return userMods.list(dir);
 });
-ipcMain.handle("usermods:openDir", () => { userMods.ensureDir(); return shell.openPath(paths.userModsDir); });
+ipcMain.handle("usermods:openDir", () => {
+  const dir = resolveUserModsDir();
+  userMods.ensureDir(dir);
+  return shell.openPath(dir);
+});
 
 /* ----------------------------- Réglages ---------------------------- */
 ipcMain.handle("settings:get", () => settingsStore.load());
@@ -425,7 +519,7 @@ ipcMain.handle("shell:openExternal", (_e, url) => {
 });
 // Ouverture de dossier : restreinte aux répertoires connus du launcher.
 ipcMain.handle("shell:openPath", (_e, p) => {
-  const allowed = [paths.dataDir, resolveGameDir(), paths.userModsDir].map((d) => path.resolve(d));
+  const allowed = [paths.dataDir, resolveGameDir(), resolveUserModsDir()].map((d) => path.resolve(d));
   const target = path.resolve(String(p || ""));
   if (!allowed.some((d) => target === d || target.startsWith(d + path.sep))) return "chemin non autorisé";
   return shell.openPath(target);
@@ -480,13 +574,12 @@ function gameEmit({ type, payload }) {
   }
   if (type === "launched") {
     sessionStart = Date.now();
+    sessionSeason = activeSeasonNumber();
     if (currentProfile) stats.recordLaunch(currentProfile.uuid, currentProfile.name);
   } else if (type === "close") {
     const ranMs = sessionStart ? Date.now() - sessionStart : 0;
     if (currentProfile && sessionStart) {
-      let season;
-      try { season = (configStore.load().seasons || {}).current; } catch {}
-      stats.recordSession(currentProfile.uuid, ranMs, season);
+      stats.recordSession(currentProfile.uuid, ranMs, sessionSeason || undefined);
     }
     sessionStart = 0;
     gameRunning = false;

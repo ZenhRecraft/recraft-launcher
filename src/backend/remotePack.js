@@ -147,11 +147,18 @@ function writeState(patch) {
  * embedded pack or an install older than a known update is refused.
  * @returns {{ok:boolean, installed:string|null, expected:string|null}}
  */
-async function offlineStatus(gameDir) {
+async function offlineStatus(gameDir, url) {
   const marker = await readMarker(gameDir);
   const state = readState();
   const installed = marker.packVersion || null;
-  const expected = state.lastRemoteVersion || installed;
+  // One announced version per pack host, since each season has its own host.
+  // Older launchers kept a single lastRemoteVersion. It still applies to an
+  // install of the same season family (same "sNN-" prefix).
+  const byUrl = (state.byUrl && typeof state.byUrl === "object" && state.byUrl) || {};
+  const legacy = state.lastRemoteVersion || null;
+  const family = (v) => String(v || "").split("-")[0];
+  const expected = (url && byUrl[url]) ||
+    (legacy && installed && family(legacy) === family(installed) ? legacy : installed);
   return { ok: !!installed && installed === expected, installed, expected };
 }
 
@@ -262,7 +269,10 @@ async function sync(gameDir, remoteCfg, emit) {
   emit({ type: "status", payload: repair ? "Vérification complète des fichiers…" : "Vérification des mises à jour…" });
 
   const manifest = remoteCfg.manifest || (await fetchManifest(base));
-  writeState({ lastRemoteVersion: manifest.packVersion || null, seenAt: new Date().toISOString() });
+  const prevState = readState();
+  const byUrl = { ...((prevState.byUrl && typeof prevState.byUrl === "object" && prevState.byUrl) || {}) };
+  byUrl[base] = manifest.packVersion || null;
+  writeState({ lastRemoteVersion: manifest.packVersion || null, byUrl, seenAt: new Date().toISOString() });
 
   const marker = await readMarker(gameDir);
   const isUpdate = marker.packVersion !== manifest.packVersion;

@@ -60,6 +60,10 @@ const DEFAULTS = {
   // Garder le launcher ouvert après le lancement du jeu (coché par défaut)
   keepLauncherOpen: true,
 
+  // Season pack picked on the home screen (empty = the season chosen by the
+  // server, remote launcher-config.json defaultSeason).
+  season: "",
+
   // Le serveur RE:CRAFT a-t-il déjà été pré-ajouté à la liste multijoueur ?
   defaultServerAdded: false,
 

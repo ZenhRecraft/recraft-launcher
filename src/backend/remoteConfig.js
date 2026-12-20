@@ -40,6 +40,11 @@ const DEFAULTS = {
     "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
     "https://maven.minecraftforge.net/",
   ],
+  // Season packs (see seasons.js). defaultSeason is the season installed when
+  // the player has not picked one; seasonPacks overrides or adds catalog
+  // entries by id. Launchers up to 1.5.13 ignore both keys.
+  defaultSeason: "",
+  seasonPacks: [],
 };
 
 let current = null;

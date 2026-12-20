@@ -110,6 +110,17 @@
       </div>
     </div>
 
+    <!-- Season pack picker -->
+    <div class="modal-box hidden" id="season-box">
+      <div class="modal-card panel framed season-picker">
+        <button class="modal-close" id="season-close" title="Fermer"><i class="px" data-icon="close"></i></button>
+        <h2>Changer de modpack</h2>
+        <p>Chaque saison a son propre dossier, ses mods et sa version de Java. Les deux restent installées, tu peux passer de l'une à l'autre sans tout retélécharger.</p>
+        <div class="season-choices" id="season-choices"></div>
+        <p class="season-picker-hint" id="season-picker-hint"></p>
+      </div>
+    </div>
+
     <!-- Player profile -->
     <div class="modal-box hidden" id="profile-box">
       <div class="modal-card panel framed profile-card">
@@ -162,6 +173,9 @@
             <h1 id="slogan" class="slogan"></h1>
             <div id="slogan-sub" class="slogan-sub hidden"></div>
             <div class="hero-actions">
+              <button class="mbtn c-purple hidden" id="btn-season" title="Choisir la saison à installer et à lancer">
+                <i class="px" data-icon="cube"></i><span>Changer de modpack</span>
+              </button>
               <button class="mbtn c-green hidden" id="btn-vote-reward" title="Voter pour le serveur et gagner des récompenses en jeu">
                 <i class="px" data-icon="gift"></i><span>Voter (récompense)</span>
               </button>
@@ -231,7 +245,7 @@
                 <button class="mbtn sm c-orange" id="jvm-optimize" title="Restaurer les arguments JVM optimisés">Optimisés</button>
               </div>
             </label>
-            <label>Chemin Java (laisser vide pour que le launcher le gère, la saison actuelle requiert Java 17)
+            <label>Chemin Java (laisser vide pour que le launcher le gère, la saison choisie requiert Java <span id="java-major">17</span>)
               <div class="row">
                 <input type="text" id="javaPath" spellcheck="false" />
                 <button class="mbtn sm c-dark" id="pick-java">Parcourir</button>

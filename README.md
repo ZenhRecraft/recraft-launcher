@@ -239,3 +239,34 @@ The in-game server list (`servers.dat`) only holds the `open` servers of this li
 
 **Envoi du journal.** « Envoyer mon journal » envoie en POST le journal du launcher et les 400 dernières lignes de `latest.log` (512 Ko au plus, jetons et dossier Windows masqués). Le serveur répond `{"ref":"ABC123"}` et le joueur donne cette référence sur le Discord.
 
+## Seasons side by side
+
+### English
+
+The launcher can hold several seasons at once. Each season has its own game folder, mods folder, Minecraft version, loader and Java. The Microsoft account, RAM and other settings are shared. Switching season never deletes or re-downloads the other one.
+
+**Catalog.** `seasonPacks` in `config/launcher.json` lists the seasons the build knows. Each entry has `id`, `n`, `name`, `url` (the pack folder that holds `manifest.remote.json`), `instanceDir`, `userModsDir`, an optional `slogan`, and a `minecraft` block (`version`, `loader` forge or neoforge, the installer path under `forge/`, `javaMajor`). The remote `launcher-config.json` can carry its own `seasonPacks`. An entry with the same `id` is merged onto the local one, a new complete entry adds a season without a release, and `"enabled": false` hides one. Ids, folder names and installer paths are checked, and pack URLs must be https.
+
+**Default season.** `defaultSeason` in the remote `launcher-config.json` (today `/srv/recraft/s11/launcher-config.json` on the node, served at `https://pack.recraft.fr/s11/pack/launcher-config.json`) picks the season a player gets until they choose one. Without it the local `defaultSeason`, then the newest season, is used. A player's own choice is saved in `settings.json` (`season`) and wins as long as that season is still in the catalog.
+
+**Folders.** A season with `instanceDir: "instance"` keeps the historical folder (`%APPDATA%/RecraftLauncher/instance`, or the custom game folder from Settings) and `usermods`. Any other season goes to `%APPDATA%/RecraftLauncher/<instanceDir>`, or `<custom folder>-<id>` when a custom game folder is set. This is why season 12 players do not download anything again.
+
+**Home button.** "Changer de modpack" on the home screen appears when two or more seasons are listed. It opens a picker with each season, its Minecraft version, its loader and whether it is installed. The choice is refused while the game runs or installs. The pack is installed on the next "Jouer".
+
+**Offline check.** `sync-state.json` records the last pack version seen per pack URL (`byUrl`), so an outdated pack of one season never blocks the other.
+
+**Pack hosting.** Season 12 stays at `/s11/pack/` (the URL launchers up to 1.5.13 read). Season 13 is served at `/s13/pack/` from `/srv/recraft/s13/pack`. Only that pack folder is exposed by nginx, and the CrowdSec pack whitelist covers both paths. Launchers up to 1.5.13 ignore `defaultSeason` and `seasonPacks`, so they stay on season 12 until they update.
+
+### Français
+
+Le launcher peut garder plusieurs saisons installées en même temps. Chaque saison a son dossier de jeu, son dossier de mods perso, sa version de Minecraft, son loader et son Java. Le compte Microsoft, la RAM et les autres réglages sont communs. Changer de saison ne supprime ni ne retélécharge l'autre.
+
+**Catalogue.** `seasonPacks` dans `config/launcher.json` liste les saisons connues du build (champs décrits dans la partie anglaise). Le `launcher-config.json` distant peut fournir ses propres `seasonPacks`. Une entrée de même `id` complète celle du build, une entrée complète ajoute une saison sans nouvelle version du launcher, et `"enabled": false` en masque une.
+
+**Saison par défaut.** `defaultSeason` dans le `launcher-config.json` distant (sur le node `/srv/recraft/s11/launcher-config.json`) choisit la saison installée tant que le joueur n'en a pas choisi une. Le choix du joueur est gardé dans `settings.json` (`season`).
+
+**Dossiers.** La saison 12 garde le dossier historique `instance` et `usermods`, donc rien n'est retéléchargé. Les autres saisons vont dans `%APPDATA%/RecraftLauncher/instance-<id>`, ou `<dossier perso>-<id>` si un dossier de jeu perso est réglé.
+
+**Bouton d'accueil.** « Changer de modpack » apparaît dès que deux saisons sont proposées. Le choix est refusé pendant que le jeu tourne ou s'installe, et le pack s'installe au prochain clic sur « Jouer ».
+
+**Hébergement.** La saison 12 reste sur `/s11/pack/`, la saison 13 est servie sur `/s13/pack/` depuis `/srv/recraft/s13/pack`. Les launchers jusqu'à 1.5.13 ignorent les nouvelles clés et restent sur la saison 12 jusqu'à leur mise à jour.

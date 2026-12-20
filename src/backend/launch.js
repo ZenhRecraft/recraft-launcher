@@ -18,6 +18,7 @@ const serverList = require("./serverList");
 const paths = require("./paths");
 const remoteConfig = require("./remoteConfig");
 const preflight = require("./preflight");
+const seasons = require("./seasons");
 const { redactSecrets } = require("./redact");
 const { LauncherError, classify, describe } = require("./errors");
 
@@ -144,9 +145,43 @@ function normProgress(p) {
   return p;
 }
 
-/** Game folder chosen in the settings, or the default instance folder. */
-function gameDirOf(settings) {
+/**
+ * Game folder of the active season (each season has its own folder). Without
+ * a config, the folder chosen in the settings or the default instance folder.
+ */
+function gameDirOf(settings, config) {
+  if (config) return seasons.gameDirOf(seasons.active(config, settings), settings);
   return settings.gameDir && settings.gameDir.trim() ? settings.gameDir : paths.defaultGameDir;
+}
+
+/**
+ * Everything the launch needs for the active season: the config with the
+ * season's minecraft block and pack host, its game folder and its personal
+ * mods folder.
+ */
+function seasonContext(rawConfig, settings) {
+  const { config, entry } = seasons.effectiveConfig(rawConfig, settings);
+  return {
+    config,
+    entry,
+    gameDir: seasons.gameDirOf(entry, settings),
+    userModsDir: seasons.userModsDirOf(entry),
+  };
+}
+
+/**
+ * Download hosts probed before a first install: Mojang always, then the host
+ * of the season's loader (a NeoForge season must not fail on the Forge maven).
+ */
+function cdnUrlsFor(mc, rc) {
+  const base = Array.isArray(rc.cdnCheckUrls) ? rc.cdnCheckUrls : [];
+  const isForgeHost = (u) => /minecraftforge\.net/i.test(String(u));
+  const isNeoHost = (u) => /neoforged\.net/i.test(String(u));
+  const urls = base.filter((u) => (mc.loader === "forge" ? !isNeoHost(u) : !isForgeHost(u) && !isNeoHost(u)));
+  if (mc.loader === "neoforge") {
+    urls.push("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml");
+  }
+  return urls;
 }
 
 function remoteUrlOf(config) {
@@ -208,8 +243,15 @@ async function runPreflight(gameDir, mc, settings, manifest, emit) {
   const mcVersion = mc.version || "1.20.1";
   const clientJar = path.join(gameDir, "versions", mcVersion, mcVersion + ".jar");
   const forgeProfile = path.join(gameDir, "forge", mcVersion, "version.json");
-  if (!fs.existsSync(clientJar) || (mc.loader === "forge" && !fs.existsSync(forgeProfile))) {
-    await preflight.checkCdn(rc.cdnCheckUrls);
+  const neoProfile = mc.loader === "neoforge" && mc.loaderVersionId
+    ? path.join(gameDir, "versions", mc.loaderVersionId, mc.loaderVersionId + ".json")
+    : null;
+  if (
+    !fs.existsSync(clientJar) ||
+    (mc.loader === "forge" && !fs.existsSync(forgeProfile)) ||
+    (neoProfile && !fs.existsSync(neoProfile))
+  ) {
+    await preflight.checkCdn(cdnUrlsFor(mc, rc));
   }
 }
 
@@ -219,12 +261,12 @@ async function runPreflight(gameDir, mc, settings, manifest, emit) {
  * when it matches the last version the host announced.
  * @returns {Promise<{packVersion:string|null, offline:boolean, downloaded:number, removed:number, checked:number}>}
  */
-async function syncPack(gameDir, config, settings, emit, repair = false) {
+async function syncPack(gameDir, config, settings, emit, repair = false, userModsDir = null) {
   const mc = config.minecraft || {};
   const remoteCfg = config.remote || {};
   const cfCfg = config.curseforge || {};
   const remoteUrl = remoteUrlOf(config);
-  const userModNames = new Set(userMods.enabledFileNames());
+  const userModNames = new Set(userMods.enabledFileNames(userModsDir));
 
   if (!repair && cfCfg.enabled && remoteUrl) {
     const r = await curseforgePack.sync(gameDir, { baseUrl: remoteUrl, userModFileNames: userModNames }, emit);
@@ -248,7 +290,7 @@ async function syncPack(gameDir, config, settings, emit, repair = false) {
     } catch (e) {
       const err = asLauncherError(e, "E-NET-PACK");
       emit({ type: "log", payload: `Serveur de modpack injoignable (${err.detail || err.message}).` });
-      const off = await remotePack.offlineStatus(gameDir);
+      const off = await remotePack.offlineStatus(gameDir, remoteUrl);
       if (repair || !off.ok) {
         if (off.installed && off.expected && off.installed !== off.expected) {
           emit({ type: "log", payload: `Modpack installé v${off.installed}, version attendue v${off.expected}. Lancement refusé.` });
@@ -354,10 +396,13 @@ async function checkForgeFiles(gameDir, mc, forgeInstaller, emit, redownload = f
   return bad;
 }
 
-/** Multiplayer list: open servers from the remote config, closed ones removed. */
-function writeServerList(gameDir, config, emit) {
+/**
+ * Multiplayer list: open servers of the season (else of the remote config),
+ * closed ones removed.
+ */
+function writeServerList(gameDir, config, emit, entry = null) {
   try {
-    const { open, closed } = remoteConfig.serverLists();
+    const { open, closed } = seasons.serverListsOf(entry);
     const icon = open.length ? serverIconBase64(config) : "";
     const aliases = [...(Array.isArray(config.serverAliases) ? config.serverAliases : []), ...closed];
     const r = serverList.ensureServers(gameDir, open, { aliases, icon });
@@ -378,33 +423,39 @@ function writeServerList(gameDir, config, emit) {
  * @param {object} [options] { directConnect:boolean, serverAddress:string }
  * @throws {LauncherError}
  */
-async function launchGame(token, config, emit, options = {}) {
+async function launchGame(token, rawConfig, emit, options = {}) {
   const settings = settingsStore.load();
-  const gameDir = gameDirOf(settings);
+  const { config, entry, gameDir, userModsDir } = seasonContext(rawConfig, settings);
   const mc = config.minecraft || {};
+  if (entry) {
+    emit({
+      type: "log",
+      payload: `Saison ${entry.n} (${entry.name || entry.id}) : Minecraft ${mc.version}, ${seasons.loaderLabel(mc)}, Java ${requiredJavaMajor(mc)}, dossier ${gameDir}`,
+    });
+  }
 
   try {
-    const off = userMods.reconcileTarget(mc.version, mc.loader);
+    const off = userMods.reconcileTarget(mc.version, mc.loader, userModsDir);
     if (off.length) emit({ type: "log", payload: `Nouvelle version du jeu : ${off.length} mod(s) perso désactivé(s) (${off.join(", ")}).` });
   } catch {}
 
   // 1) Pack first: an unreachable host or a failed pre-flight stops here,
   //    before anything (Java included) is downloaded.
-  await syncPack(gameDir, config, settings, emit);
+  await syncPack(gameDir, config, settings, emit, false, userModsDir);
 
   // 2) Java of the exact major version the pack needs.
   const javaExe = (await prepareJava(mc, settings, emit)).exe;
 
   // 2bis) Player mods are merged in (never deleted by the sync).
   try {
-    const n = await userMods.applyTo(gameDir);
+    const n = await userMods.applyTo(gameDir, userModsDir);
     if (n) emit({ type: "log", payload: `${n} mod(s) perso ajouté(s).` });
   } catch (e) {
     emit({ type: "log", payload: "Mods perso ignorés : " + (e.message || e) });
   }
 
   // 2ter) Recraft servers at the top of the multiplayer list.
-  writeServerList(gameDir, config, emit);
+  writeServerList(gameDir, config, emit, entry);
 
   // 3) Loader: Forge (handled by MCLC), NeoForge (official installer then a
   //    custom version) or Fabric.
@@ -479,7 +530,7 @@ async function launchGame(token, config, emit, options = {}) {
   const directAddr = options.serverAddress
     ? String(options.serverAddress).trim()
     : options.directConnect
-    ? remoteConfig.joinHost()
+    ? seasons.joinHostOf(entry)
     : "";
   if (directAddr) {
     opts.customLaunchArgs = ["--quickPlayMultiplayer", directAddr];
@@ -531,12 +582,12 @@ async function launchGame(token, config, emit, options = {}) {
  * @returns {Promise<{javaFixed:boolean, checked:number, downloaded:number, removed:number, libsFixed:number}>}
  * @throws {LauncherError}
  */
-async function repairInstall(config, emit) {
+async function repairInstall(rawConfig, emit) {
   const settings = settingsStore.load();
-  const gameDir = gameDirOf(settings);
+  const { config, entry, gameDir, userModsDir } = seasonContext(rawConfig, settings);
   const mc = config.minecraft || {};
 
-  const pack = await syncPack(gameDir, config, settings, emit, true);
+  const pack = await syncPack(gameDir, config, settings, emit, true, userModsDir);
   const java = await prepareJava(mc, settings, emit, true);
 
   let libsFixed = 0;
@@ -550,7 +601,7 @@ async function repairInstall(config, emit) {
       throw asLauncherError(e, "E-LOADER");
     }
   }
-  writeServerList(gameDir, config, emit);
+  writeServerList(gameDir, config, emit, entry);
   return {
     javaFixed: java.fixed,
     checked: pack.checked,
@@ -560,4 +611,4 @@ async function repairInstall(config, emit) {
   };
 }
 
-module.exports = { launchGame, repairInstall, gameDirOf };
+module.exports = { launchGame, repairInstall, gameDirOf, seasonContext, cdnUrlsFor, requiredJavaMajor };

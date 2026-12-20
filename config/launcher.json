@@ -336,10 +336,11 @@
 
   "seasons": {
     "_comment": "Compte à rebours + page Saisons. Dates au format AAAA-MM-JJ. 'current' = numéro de la saison en cours.",
-    "current": 12,
+    "current": 13,
     "schedule": [
     ],
     "list": [
+      { "n": 13, "name": "FTB StoneBlock 4", "style": "Skyblock souterrain sur NeoForge : creuse la pierre, automatise tout et progresse avec les quêtes, avec les mods Recraft et la traduction française." },
       { "n": 12, "name": "Society: Sunlit Valley", "style": "Ferme et village cosy sur Forge : agriculture, Create, mods Recraft, chat vocal de proximité et traduction française complète." },
       { "n": 11, "name": "Prominence II", "style": "RPG-aventure sur Fabric : classes, quêtes scénarisées, boss et grande exploration, retour du modpack de la saison 2 en version Recraft." },
       { "n": 10, "name": "All the Mons (ATMons)", "style": "Kitchen-sink Cobblemon + All The Mods : capture et combats de créatures, tech et magie à grande échelle." },
@@ -362,6 +363,44 @@
     "jsonPath": "online",
     "refreshSeconds": 60
   },
+
+  "defaultSeason": "s13",
+  "seasonPacks": [
+    {
+      "_comment": "Season packs installed side by side, one game folder each. The remote launcher-config.json can override defaultSeason and these entries by id (enabled:false hides one). instanceDir 'instance' keeps the historic folder.",
+      "id": "s13",
+      "n": 13,
+      "name": "FTB StoneBlock 4",
+      "url": "https://pack.recraft.fr/s13/pack",
+      "instanceDir": "instance-s13",
+      "userModsDir": "usermods-s13",
+      "slogan": "Bienvenue sur Recraft\nSaison 13 sur FTB StoneBlock 4",
+      "minecraft": {
+        "version": "1.21.1",
+        "loader": "neoforge",
+        "neoforgeVersion": "21.1.268",
+        "loaderVersionId": "neoforge-21.1.268",
+        "neoforgeInstaller": "forge/neoforge-21.1.268-installer.jar",
+        "javaMajor": 21
+      }
+    },
+    {
+      "id": "s12",
+      "n": 12,
+      "name": "Society: Sunlit Valley",
+      "url": "https://pack.recraft.fr/s11/pack",
+      "instanceDir": "instance",
+      "userModsDir": "usermods",
+      "slogan": "Bienvenue sur Recraft\nSaison 12 sur Society: Sunlit Valley",
+      "minecraft": {
+        "version": "1.20.1",
+        "loader": "forge",
+        "forgeVersion": "47.4.0",
+        "forgeInstaller": "forge/forge-1.20.1-47.4.0-installer.jar",
+        "javaMajor": 17
+      }
+    }
+  ],
 
   "remote": {
     "_comment": "Serveur de pack (fallback + mods bloqués par CurseForge). Adresse obfusquée dans src/backend/endpoint.js. url vide = utilise cette adresse.",

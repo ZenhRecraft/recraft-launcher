@@ -106,10 +106,13 @@ function applyContent() {
     sub.classList.toggle("hidden", sloganLines.length < 2);
   }
 
-  // Season kicker above the slogan.
+  // Season kicker above the slogan: the season pack installed and launched.
   const s = CONFIG.seasons || {};
-  const cur = (s.list || []).find((x) => x.n === s.current);
-  $("#hero-kicker").textContent = s.current ? `Saison ${s.current}` + (cur && cur.name ? ` : ${cur.name}` : "") : "";
+  const act = CONFIG.activeSeason;
+  const shownN = act ? act.n : s.current;
+  const cur = (s.list || []).find((x) => x.n === shownN);
+  const shownName = (act && act.name) || (cur && cur.name) || "";
+  $("#hero-kicker").textContent = shownN ? `Saison ${shownN}` + (shownName ? ` : ${shownName}` : "") : "";
 
   // Links: compact icon buttons, label shown as tooltip.
   const links = $("#links");
@@ -656,6 +659,8 @@ async function doLogin() {
 
 function updatePlayButton() {
   $("#btn-play").disabled = !connected || launching;
+  const seasonBtn = $("#btn-season");
+  if (seasonBtn) seasonBtn.disabled = launching;
   const joinBtn = $("#btn-join");
   joinBtn.style.display = serversList().length ? "" : "none";
   joinBtn.disabled = !connected || launching;
@@ -939,6 +944,95 @@ async function bootstrapUpdate() {
   });
 }
 
+/* --------------------------- Season packs -------------------------- */
+let seasonChoicesCache = [];
+
+/** Sidebar line and Java hint for the active season pack. */
+function renderPackInfo(data) {
+  const mcInfo = CONFIG.minecraft || {};
+  const loaderLabel = (CONFIG.activeSeason && CONFIG.activeSeason.loader) ||
+    (mcInfo.loader === "fabric"
+      ? `Fabric ${mcInfo.fabricLoader || "?"}`
+      : mcInfo.loader === "neoforge"
+      ? `NeoForge ${mcInfo.neoforgeVersion || "?"}`
+      : `Forge ${mcInfo.forgeVersion || "?"}`);
+  $("#pack-info").innerHTML = "";
+  const lines = [
+    `Minecraft ${mcInfo.version || "?"}`,
+    loaderLabel,
+    data.packVersion ? `${data.modCount} mods · pack v${data.packVersion}` : "Pas encore installé",
+  ];
+  lines.forEach((l, i) => {
+    if (i) $("#pack-info").appendChild(document.createElement("br"));
+    $("#pack-info").appendChild(document.createTextNode(l));
+  });
+  const jm = $("#java-major");
+  if (jm) jm.textContent = String(mcInfo.javaMajor || (/^1\.(2[1-9]|[3-9]\d)/.test(mcInfo.version || "") ? 21 : 17));
+}
+
+/** Shows the home button only when there is a choice to make. */
+async function setupSeasonPicker() {
+  const btn = $("#btn-season");
+  try { seasonChoicesCache = (await window.api.listSeasons()) || []; } catch { seasonChoicesCache = []; }
+  btn.classList.toggle("hidden", seasonChoicesCache.length < 2);
+  btn.onclick = () => openSeasonPicker();
+  $("#season-close").onclick = () => $("#season-box").classList.add("hidden");
+  updateToprightReserve();
+}
+
+function renderSeasonChoices() {
+  const box = $("#season-choices");
+  box.innerHTML = "";
+  for (const c of seasonChoicesCache) {
+    const b = document.createElement("button");
+    b.className = "season-card season-choice panel" + (c.active ? " current" : "");
+    b.innerHTML =
+      `<div class="season-badge">S${c.n}</div>` +
+      `<div class="season-info"><div class="season-name"></div><div class="season-choice-meta"></div></div>` +
+      `<div class="season-choice-state"></div>`;
+    b.querySelector(".season-name").textContent = `Saison ${c.n} : ${c.name}`;
+    b.querySelector(".season-choice-meta").textContent = `Minecraft ${c.mc} · ${c.loader}`;
+    b.querySelector(".season-choice-state").textContent = c.active
+      ? "Sélectionnée"
+      : c.installed ? "Installée" : "À installer";
+    b.disabled = c.active || launching;
+    b.onclick = () => selectSeason(c);
+    box.appendChild(b);
+  }
+}
+
+async function openSeasonPicker() {
+  if (launching) return;
+  $("#season-picker-hint").textContent = "";
+  try { seasonChoicesCache = (await window.api.listSeasons()) || seasonChoicesCache; } catch {}
+  renderSeasonChoices();
+  $("#season-box").classList.remove("hidden");
+}
+
+async function selectSeason(choice) {
+  const hint = $("#season-picker-hint");
+  let r = null;
+  try { r = await window.api.selectSeason(choice.id); } catch {}
+  if (!r || !r.ok) {
+    hint.textContent = r && r.busy
+      ? "Impossible de changer pendant que le jeu est lancé ou en cours d'installation."
+      : "Ce modpack n'est pas disponible.";
+    return;
+  }
+  CONFIG = r.payload.config;
+  seasonChoicesCache = r.seasons || seasonChoicesCache;
+  applyContent();
+  renderPackInfo(r.payload);
+  renderUserMods();
+  refreshServer();
+  updatePlayButton();
+  $("#season-box").classList.add("hidden");
+  setStatus(
+    `Modpack choisi : Saison ${choice.n} (${choice.name}). ` +
+    (choice.installed ? "Prêt à jouer." : "Il sera installé au prochain lancement.")
+  );
+}
+
 /* ----------------------------- Bootstrap --------------------------- */
 async function init() {
   const startedAt = Date.now();
@@ -958,17 +1052,7 @@ async function init() {
   applyTheme(data.themeCss);
   if (await bootstrapUpdate()) return;
   applyContent();
-  const mcInfo = CONFIG.minecraft || {};
-  const loaderLabel =
-    mcInfo.loader === "fabric"
-      ? `Fabric ${mcInfo.fabricLoader || "?"}`
-      : mcInfo.loader === "neoforge"
-      ? `NeoForge ${mcInfo.neoforgeVersion || "?"}`
-      : `Forge ${mcInfo.forgeVersion || "?"}`;
-  $("#pack-info").innerHTML =
-    `Minecraft ${mcInfo.version || "?"}<br>` +
-    `${loaderLabel}<br>` +
-    `${data.modCount} mods · pack v${data.packVersion}`;
+  renderPackInfo(data);
 
   setupNav();
   await loadSettingsUI();
@@ -978,6 +1062,7 @@ async function init() {
   setupMods();
   setupVote();
   setupVoteReward();
+  await setupSeasonPicker();
   renderNews();
 
   try {

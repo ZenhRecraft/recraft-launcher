@@ -71,3 +71,10 @@ Setting `dynamic_resources=false` removed ModernFix from the ModelBakery mixin s
 **Root cause:** modlauncher-10.0.9.jar on the player's disk was corrupt or truncated. MCLC only checks that a library exists, never its sha1, so it is never repaired.
 **Fix:** launch.js verifies size+sha1 of every downloadable library in the cached Forge profile and deletes invalid ones so MCLC re-downloads them. Launch errors are now also written to the log panel.
 **Prevention:** Never trust file existence for downloaded jars, always verify the hash given by the profile.
+
+## [2026-12-20 03:00] sed insert silently skipped on a CRLF file
+**Context:** inserting a line in main.js with `sed -i '/pattern$/a ...'` from Git Bash
+**Error:** no line inserted, and the whole file was rewritten with LF endings
+**Root cause:** main.js has CRLF endings in the working copy, so `$` never matched before the `\r`
+**Fix:** reverted, then patched with a Python script that splits on `\r\n` and writes CRLF back
+**Prevention:** patch CRLF sources with a scratch Python script that asserts the anchor count, never sed -i
