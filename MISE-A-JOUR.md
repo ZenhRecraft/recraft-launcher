@@ -57,7 +57,7 @@ indiqué dans `latest.yml`, il n'y a donc rien d'autre à modifier à chaque ver
 
 ### Signature du code
 
-La signature gratuite est demandée à la SignPath Foundation pour ce dépôt public sous licence MIT.
+La demande de signature gratuite à la SignPath Foundation est en préparation (dépôt public, licence MIT).
 En attendant, l'étape 7 est le seul moyen de réduire les avertissements SmartScreen et Defender.
 
 ---

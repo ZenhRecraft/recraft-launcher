@@ -1,6 +1,36 @@
 # Recraft Launcher
 
-Launcher Minecraft **Java** customisable pour le serveur **Recraft** — lance le modpack de la saison en cours sur **Forge 1.20.1** (Java 17), connexion via compte **Microsoft**, modpack synchronisé depuis le serveur de pack. (Le code NeoForge reste présent pour d'éventuelles saisons futures.)
+Open source launcher for **Minecraft Java** that installs, updates and starts the modpack of the Recraft community server. The current season runs on **NeoForge 1.21.1** (Java 21), the previous one on **Forge 1.20.1** (Java 17). Sign-in goes through the player's own **Microsoft** account.
+
+Launcher Minecraft **Java** libre qui installe, met à jour et lance le modpack du serveur communautaire Recraft. La saison en cours tourne sur **NeoForge 1.21.1** (Java 21), la précédente sur **Forge 1.20.1** (Java 17). La connexion passe par le compte **Microsoft** du joueur.
+
+## Download
+
+### English
+
+The Windows installer is on [recraft.fr/launcher](https://recraft.fr/launcher). The source code is in this repository, under the MIT license.
+
+### Français
+
+L'installateur Windows est sur [recraft.fr/launcher](https://recraft.fr/launcher). Le code source est dans ce dépôt, sous licence MIT.
+
+## Code signing policy
+
+### English
+
+This project is applying to the [SignPath Foundation](https://signpath.org) for free code signing. Installers are not signed yet. Once the application is accepted, releases will use free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers, reviewers and approvers are [zenh](https://github.com/ZenhRecraft).
+- Only installers built from this repository by GitHub Actions will be signed, and each release will be approved by hand.
+- What the launcher sends over the network is described in the [privacy policy](PRIVACY.md).
+
+### Français
+
+Ce projet demande la signature gratuite de la [SignPath Foundation](https://signpath.org). Les installateurs ne sont pas encore signés. Une fois la demande acceptée, la signature sera fournie gratuitement par [SignPath.io](https://signpath.io), avec un certificat de la [SignPath Foundation](https://signpath.org).
+
+- L'écriture, la relecture et l'approbation sont assurées par [zenh](https://github.com/ZenhRecraft).
+- Seuls les installateurs compilés depuis ce dépôt par GitHub Actions seront signés, et chaque version sera approuvée à la main.
+- Ce que le launcher envoie sur le réseau est décrit dans la [politique de confidentialité](PRIVACY.md).
 
 ---
 
