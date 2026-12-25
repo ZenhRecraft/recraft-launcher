@@ -2,8 +2,8 @@
 
 /**
  * Java géré par le launcher : si le joueur n'a pas le bon Java, on télécharge un
- * JRE (Adoptium/Temurin) une seule fois dans le dossier de données, et on
- * l'utilise. Plus aucune dépendance au Java système du joueur.
+ * JRE (Azul Zulu, sinon Microsoft OpenJDK) une seule fois dans le dossier de
+ * données, et on l'utilise. Plus aucune dépendance au Java système du joueur.
  *
  * La version majeure requise dépend du modpack (Minecraft 1.20.1 -> Java 17 ;
  * 1.20.5+ / 1.21+ -> Java 21). Chaque version est installée dans son propre
@@ -13,6 +13,7 @@
 const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
+const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const AdmZip = require("adm-zip");
 const paths = require("./paths");
@@ -22,10 +23,79 @@ function jreDir(major) {
   return path.join(JRE_ROOT, String(major));
 }
 
-function platformArch() {
-  const osMap = { win32: "windows", linux: "linux", darwin: "mac" };
-  const archMap = { x64: "x64", arm64: "aarch64" };
-  return { osName: osMap[process.platform] || "windows", arch: archMap[process.arch] || "x64" };
+const AZUL_API = "https://api.azul.com/metadata/v1/zulu/packages/";
+const MICROSOFT_BASE = "https://aka.ms/download-jdk/";
+const META_TIMEOUT_MS = 20000;
+const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+const isWindows = process.platform === "win32";
+const isMac = process.platform === "darwin";
+const archiveExt = isWindows ? "zip" : "tar.gz";
+const cpuArch = process.arch === "arm64" ? "aarch64" : "x64";
+
+async function request(url, timeoutMs) {
+  const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res;
+}
+
+/**
+ * Java vendors, tried in order. Each one returns the archive address and the
+ * sha256 the vendor publishes for it. One vendor being offline must never keep
+ * a player out of the game.
+ */
+const JAVA_SOURCES = [
+  {
+    name: "Azul",
+    async resolve(major) {
+      const query = new URLSearchParams({
+        java_version: String(major),
+        os: isWindows ? "windows" : isMac ? "macos" : "linux-glibc",
+        arch: cpuArch,
+        archive_type: archiveExt,
+        java_package_type: "jre",
+        javafx_bundled: "false",
+        crac_supported: "false",
+        latest: "true",
+        release_status: "ga",
+        page_size: "1",
+        include_fields: "sha256_hash",
+      });
+      const list = await (await request(`${AZUL_API}?${query}`, META_TIMEOUT_MS)).json();
+      const build = Array.isArray(list) ? list[0] : null;
+      if (!build || !build.download_url) throw new Error("aucune version disponible");
+      return { url: build.download_url, sha256: build.sha256_hash };
+    },
+  },
+  {
+    name: "Microsoft",
+    async resolve(major) {
+      const os = isWindows ? "windows" : isMac ? "macos" : "linux";
+      const url = `${MICROSOFT_BASE}microsoft-jdk-${major}-${os}-${cpuArch}.${archiveExt}`;
+      const sum = await (await request(`${url}.sha256sum.txt`, META_TIMEOUT_MS)).text();
+      return { url, sha256: sum.trim().split(/\s+/)[0] };
+    },
+  },
+];
+
+/** Downloads the archive from the first vendor that answers with an intact file. */
+async function fetchArchive(major, emit) {
+  const failures = [];
+  for (const source of JAVA_SOURCES) {
+    try {
+      const { url, sha256 } = await source.resolve(major);
+      if (!/^[0-9a-f]{64}$/i.test(sha256 || "")) throw new Error("empreinte absente");
+      const buf = Buffer.from(await (await request(url, DOWNLOAD_TIMEOUT_MS)).arrayBuffer());
+      const actual = crypto.createHash("sha256").update(buf).digest("hex");
+      if (actual !== sha256.toLowerCase()) throw new Error("fichier corrompu");
+      return buf;
+    } catch (e) {
+      const reason = `${source.name} : ${(e && e.message) || e}`;
+      failures.push(reason);
+      if (emit) emit({ type: "log", payload: `Java ${major} indisponible chez ${reason}` });
+    }
+  }
+  throw new Error(`Téléchargement de Java ${major} échoué (${failures.join(", ")}).`);
 }
 
 function javaExeName() {
@@ -59,14 +129,10 @@ function existingManagedJava(major) {
 }
 
 async function downloadJava(major, emit) {
-  const { osName, arch } = platformArch();
-  const url = `https://api.adoptium.net/v3/binary/latest/${major}/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
   const dir = jreDir(major);
 
   if (emit) emit({ type: "status", payload: `Téléchargement de Java ${major} (~45 Mo, une seule fois)…` });
-  const res = await fetch(url, { redirect: "follow" });
-  if (!res.ok) throw new Error(`Téléchargement de Java ${major} échoué (HTTP ${res.status}).`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await fetchArchive(major, emit);
 
   await fsp.rm(dir, { recursive: true, force: true });
   await fsp.mkdir(dir, { recursive: true });
