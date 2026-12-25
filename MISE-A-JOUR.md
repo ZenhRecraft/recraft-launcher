@@ -27,7 +27,7 @@ installer named in `latest.yml`, so nothing else needs editing when a version sh
 
 ### Code signing
 
-Free signing is requested from the SignPath Foundation for this public MIT repository. Until it is
+Free signing was requested from the SignPath Foundation on 2026-12-25 for this public MIT repository. Until it is
 granted, step 7 is the only way to reduce SmartScreen and Defender warnings.
 
 ## Français
@@ -57,7 +57,7 @@ indiqué dans `latest.yml`, il n'y a donc rien d'autre à modifier à chaque ver
 
 ### Signature du code
 
-La demande de signature gratuite à la SignPath Foundation est en préparation (dépôt public, licence MIT).
+La demande de signature gratuite à la SignPath Foundation a été envoyée le 25/12/2026 (dépôt public, licence MIT).
 En attendant, l'étape 7 est le seul moyen de réduire les avertissements SmartScreen et Defender.
 
 ---
