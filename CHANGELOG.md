@@ -2,6 +2,12 @@
 
 ## English
 
+### 1.5.15 (2026-12-25)
+
+#### Fixed
+- Java install no longer depends on a single vendor. The launcher downloads it from Azul, then from Microsoft when Azul does not answer. Installs failed with `E-JAVA` since the Adoptium API went offline on 2026-12-24.
+- Every Java archive is checked against the sha256 given by its vendor before it is installed.
+
 ### 1.5.14 (2026-12-20)
 
 #### Added
@@ -16,6 +22,12 @@
 - Personal mods are kept per season.
 
 ## Français
+
+### 1.5.15 (2026-12-25)
+
+#### Corrigé
+- L'installation de Java ne dépend plus d'un seul fournisseur. Le launcher la télécharge chez Azul, puis chez Microsoft si Azul ne répond pas. Les installations échouaient avec `E-JAVA` depuis la mise hors ligne de l'API Adoptium le 24/12/2026.
+- Chaque archive Java est comparée au sha256 donné par son fournisseur avant l'installation.
 
 ### 1.5.14 (2026-12-20)
 

@@ -1,7 +1,7 @@
 {
   "appName": "Recraft",
   "serverName": "Recraft",
-  "version": "1.5.14",
+  "version": "1.5.15",
 
   "minecraft": {
     "version": "1.20.1",
@@ -47,6 +47,14 @@
   },
 
   "patchNotes": [
+    {
+      "version": "1.5.15",
+      "date": "25 décembre 2026",
+      "changes": [
+        "Correction de l'installation de Java, qui échouait avec le code E-JAVA depuis la panne du site Adoptium",
+        "Java est maintenant téléchargé chez Azul, ou chez Microsoft si le premier ne répond pas, et chaque fichier est vérifié"
+      ]
+    },
     {
       "version": "1.5.14",
       "date": "20 décembre 2026",
